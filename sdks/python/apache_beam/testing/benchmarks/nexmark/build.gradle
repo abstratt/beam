@@ -39,6 +39,7 @@ def getNexmarkArgs = {
 task run(type: Exec, dependsOn: installGcpTest) {
   def nexmarkArgsList = getNexmarkArgs()
 
-  setWorkingDir "${project.rootDir}/sdks/python"
+  // workingDir is now a DirectoryProperty; set it from a File since a String no longer coerces.
+  getWorkingDir().set(project.file("${project.rootDir}/sdks/python"))
   commandLine 'sh', '-c', ". ${envdir}/bin/activate && python -m apache_beam.testing.benchmarks.nexmark.nexmark_launcher " + String.join(" ", nexmarkArgsList)
 }

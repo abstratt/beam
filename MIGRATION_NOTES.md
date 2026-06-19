@@ -54,25 +54,26 @@ preview distribution; rewriting them would be wrong.
   - `cdap/zendesk/build.gradle` line 112
   - `examples/java/common.gradle` line 89
 
-## Group 2 — Cat-C Groovy `+=`/`<<` on collection properties that survive (deliberately preserved)
+## Group 2 — Cat-C Groovy `+=` on collection properties
 
-In Groovy DSL/compiled Groovy, Gradle defines `plus`/`addAll`/`leftShift` directly on
-`ListProperty`/`SetProperty`, so `prop += [...]` keeps compiling and behaving identically
-against the migrated type. Per the change-minimization rule these are **left unchanged**
-(rewriting them to `.add(..)` is the forbidden Groovy churn). All sites are `+=` on a list:
+NOTE: against this specific preview distribution (`g94-to-PAPI-20260204`), Groovy `+=`
+(`DefaultListProperty.plus`) is **not** defined on `ListProperty`, so `compilerArgs += [...]`
+and `forkOptions.jvmArgs += [...]` in `gradle/BeamModulePlugin.groovy` actually fail at
+configuration time. Task 07 therefore **rewrote** those occurrences to `.addAll(...)` (and the
+single `-=` site to a resolve/subtract/set, done in task 06). The remaining `+=` sites below
+are *not* lazy Gradle properties and continue to compile:
 
 - `build.gradle.kts` lines 1039-1043 — `arguments += ...` is a local `MutableList` passed to the
   linkage-checker `args(*arguments)`; `+=` on a Kotlin `MutableList` is unaffected by migration.
-- `gradle/BeamModulePlugin.groovy` lines 986, 991, 996, 1002, 1007, 1012, 1019, 1548, 1598, 1601,
-  1612 — `options.compilerArgs += [...]` and `options.forkOptions.jvmArgs += [...]`.
-- `job-server/flink_job_server.gradle` lines 111-130 — `args += [...]`, `jvmArgs += [...]` on the
-  `runShadow` JavaExec/JavaForkOptions list properties.
-- `job-server/spark_job_server.gradle` lines 75-88 — `args += [...]`, `jvmArgs += [...]`.
-- `spark/spark_runner.gradle` lines 211, 361, 430, 495, 580, 602 — `jvmArgs += sparkTestJvmArgs()`.
 - `test/load/build.gradle` line 28 — `arguments += " --worker_binary=..."` is a `String +=`,
   not a Gradle property at this receiver.
-- `sdks/java/core/build.gradle` lines 47, 145 — antlr-plugin `arguments += [...]` and
-  `options.compilerArgs += [...]`.
+- `sdks/java/core/build.gradle` lines 47, 145 — antlr-plugin `arguments += [...]` (the antlr
+  `arguments` extension, not a Gradle `ListProperty`) and `options.compilerArgs += [...]` (this
+  last one is left for task 08 if the `core` test/assemble path exercises it).
+- `job-server/flink_job_server.gradle` lines 111-130, `job-server/spark_job_server.gradle`
+  lines 75-88, `spark/spark_runner.gradle` lines 211/361/430/495/580/602 — `args += [...]` /
+  `jvmArgs += [...]` inside `runShadow`/Test config; these modules were not configured by the
+  passing `help` run and are revisited in task 08 if `assemble` exercises them.
 
 ## Group 3 — Cat-D Groovy property assignments that survive via Gradle's Groovy MetaClass
 

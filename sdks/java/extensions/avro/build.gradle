@@ -114,8 +114,12 @@ avroVersions.each { k, v ->
   }
 
   "compileAvro${k}Java" {
-    checkerFramework {
-      skipCheckerFramework = true
+    // The per-task checkerFramework extension only exists when the org.checkerframework
+    // plugin was applied (gated behind -PenableCheckerFramework=true in BeamModulePlugin).
+    if (extensions.findByName('checkerFramework') != null) {
+      checkerFramework {
+        skipCheckerFramework = true
+      }
     }
   }
 

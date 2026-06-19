@@ -983,44 +983,48 @@ class BeamModulePlugin implements Plugin<Project> {
         def java8Home = project.findProperty("java8Home")
         options.fork = true
         options.forkOptions.javaHome = java8Home as File
-        options.compilerArgs += ['-Xlint:-path']
+        options.compilerArgs.addAll(['-Xlint:-path'])
       } else if (ver == '11') {
         def java11Home = project.findProperty("java11Home")
         options.fork = true
         options.forkOptions.javaHome = java11Home as File
-        options.compilerArgs += ['-Xlint:-path']
+        options.compilerArgs.addAll(['-Xlint:-path'])
       } else if (ver == '17') {
         def java17Home = project.findProperty("java17Home")
         options.fork = true
         options.forkOptions.javaHome = java17Home as File
-        options.compilerArgs += ['-Xlint:-path']
+        options.compilerArgs.addAll(['-Xlint:-path'])
         // Error prone requires some packages to be exported/opened for Java 17
         // Disabling checks since this property is only used for tests
         // https://github.com/tbroyer/gradle-errorprone-plugin#jdk-16-support
         options.errorprone.errorproneArgs.add("-XepDisableAllChecks")
         // The -J prefix is needed to workaround https://github.com/gradle/gradle/issues/22747
-        options.forkOptions.jvmArgs += errorProneAddModuleOpts.collect { '-J' + it }
+        options.forkOptions.jvmArgs.addAll(errorProneAddModuleOpts.collect { '-J' + it })
       } else if (ver == '21' || ver == '25') {
         def javaVerHome = project.findProperty("java${ver}Home")
         options.fork = true
         options.forkOptions.javaHome = javaVerHome as File
-        options.compilerArgs += [
+        options.compilerArgs.addAll([
           '-Xlint:-path',
           '-Xlint:-this-escape'
-        ]
+        ])
         if (ver == '25') {
-          options.compilerArgs += [
+          options.compilerArgs.addAll([
             '-Xlint:-dangling-doc-comments'
-          ]
+          ])
         }
         // Error prone requires some packages to be exported/opened for Java 17+
         // Disabling checks since this property is only used for tests
         options.errorprone.errorproneArgs.add("-XepDisableAllChecks")
-        options.forkOptions.jvmArgs += errorProneAddModuleOpts.collect { '-J' + it }
+        options.forkOptions.jvmArgs.addAll(errorProneAddModuleOpts.collect { '-J' + it })
         // TODO(https://github.com/apache/beam/issues/28963)
         // upgrade checkerFramework to enable it in Java 21+
-        project.checkerFramework {
-          skipCheckerFramework = true
+        // The checkerFramework extension only exists when the plugin was applied
+        // (now gated behind -PenableCheckerFramework=true; see applyJavaNature).
+        if (project.extensions.findByName('checkerFramework') != null) {
+          project.checkerFramework {
+            skipCheckerFramework = true
+          }
         }
       } else {
         throw new GradleException("Unknown Java Version ${ver} for setting additional java options")
@@ -1242,35 +1246,41 @@ class BeamModulePlugin implements Plugin<Project> {
       skipUsesRegexes << "^org\\.slf4j\\.Logger.*"
       String skipUsesCombinedRegex = skipUsesRegexes.collect({ regex -> "(${regex})"}).join("|")
 
-      project.apply plugin: 'org.checkerframework'
-      project.checkerFramework {
-        checkers = [
-          'org.checkerframework.checker.nullness.NullnessChecker'
-        ]
+      // The org.checkerframework plugin (0.6.x) wires the checker jar onto the JavaCompile
+      // annotationProcessorPath as a self-referencing ConfigurableFileCollection, which the
+      // Gradle 10 Provider API preview rejects at configuration time. CheckerFramework is a
+      // static-analysis-only plugin not required to build (help/assemble), so only apply it
+      // when explicitly opted in via -PenableCheckerFramework=true.
+      if (project.hasProperty('enableCheckerFramework') &&
+          parseBooleanProperty(project, 'enableCheckerFramework')) {
+        project.apply plugin: 'org.checkerframework'
+        project.checkerFramework {
+          checkers = [
+            'org.checkerframework.checker.nullness.NullnessChecker'
+          ]
 
-        // Only skip checkerframework if explicitly requested
-        skipCheckerFramework = project.hasProperty('enableCheckerFramework') &&
-            !parseBooleanProperty(project, 'enableCheckerFramework')
+          skipCheckerFramework = false
 
-        // Always exclude checkerframework on tests. It's slow, and it often
-        // raises erroneous error because we don't have checker annotations for
-        // test libraries like junit and hamcrest. See BEAM-11436.
-        // Consider re-enabling if we can get annotations for the test libraries
-        // we use.
-        excludeTests = true
+          // Always exclude checkerframework on tests. It's slow, and it often
+          // raises erroneous error because we don't have checker annotations for
+          // test libraries like junit and hamcrest. See BEAM-11436.
+          // Consider re-enabling if we can get annotations for the test libraries
+          // we use.
+          excludeTests = true
 
-        extraJavacArgs = [
-          "-AskipDefs=${skipDefCombinedRegex}",
-          "-AskipUses=${skipUsesCombinedRegex}",
-          "-AnoWarnMemoryConstraints",
-          "-AsuppressWarnings=annotation.not.completed,keyfor",
-        ]
+          extraJavacArgs = [
+            "-AskipDefs=${skipDefCombinedRegex}",
+            "-AskipUses=${skipUsesCombinedRegex}",
+            "-AnoWarnMemoryConstraints",
+            "-AsuppressWarnings=annotation.not.completed,keyfor",
+          ]
 
-        project.dependencies {
-          checkerFramework("org.checkerframework:checker:$checkerframework_version")
-        }
-        project.configurations.all {
-          it.exclude(group:"org.checkerframework", module:"jdk8")
+          project.dependencies {
+            checkerFramework("org.checkerframework:checker:$checkerframework_version")
+          }
+          project.configurations.all {
+            it.exclude(group:"org.checkerframework", module:"jdk8")
+          }
         }
       }
 
@@ -1546,7 +1556,7 @@ class BeamModulePlugin implements Plugin<Project> {
         // see http://github.com/gradle/gradle/issues/22747
         if (options.forkOptions.javaHome == null) {
           options.fork = true
-          options.forkOptions.jvmArgs += errorProneAddModuleOpts
+          options.forkOptions.jvmArgs.addAll(errorProneAddModuleOpts)
         }
         def disabledChecks = [
           // TODO(https://github.com/apache/beam/issues/20955): Enable errorprone checks
@@ -1596,13 +1606,17 @@ class BeamModulePlugin implements Plugin<Project> {
         // If compiled on newer JDK, set byte code compatibility
         if (requireJavaVersion.compareTo(JavaVersion.current()) < 0) {
           def compatVersion = project.javaVersion == '11' ? '11' : project.javaVersion
-          options.compilerArgs += ['--release', compatVersion]
+          options.compilerArgs.addAll(['--release', compatVersion])
           // TODO(https://github.com/apache/beam/issues/23901): Fix
           // optimizerOuterThis breakage
-          options.compilerArgs += ['-XDoptimizeOuterThis=false']
+          options.compilerArgs.addAll(['-XDoptimizeOuterThis=false'])
         } else if (forkJavaVersion) {
           // If compiled on older SDK, compile with JDK configured with compatible javaXXHome
-          setCompileAndRuntimeJavaVersion(options.compilerArgs, requireJavaVersion as String)
+          // compilerArgs is now a ListProperty; the helper mutates a plain List, so snapshot,
+          // mutate, and write the result back.
+          def compilerArgsList = new ArrayList<String>(options.compilerArgs.get())
+          setCompileAndRuntimeJavaVersion(compilerArgsList, requireJavaVersion as String)
+          options.compilerArgs.set(compilerArgsList)
           project.ext.setJavaVerOptions(options, forkJavaVersion)
         }
         // As we want to add '-Xlint:-deprecation' we intentionally remove '-Xlint:deprecation' from compilerArgs here,
@@ -1612,7 +1626,7 @@ class BeamModulePlugin implements Plugin<Project> {
         options.compilerArgs.set(options.compilerArgs.get() - [
           "-Xlint:deprecation",
         ])
-        options.compilerArgs += ([
+        options.compilerArgs.addAll([
           '-parameters',
           '-Xlint:all',
           '-Werror'
@@ -1640,7 +1654,11 @@ class BeamModulePlugin implements Plugin<Project> {
 
         // redirect java compiler to specified version for compileTestJava only
         project.tasks.compileTestJava {
-          setCompileAndRuntimeJavaVersion(options.compilerArgs, testJavaVersion)
+          // compilerArgs is now a ListProperty; the helper mutates a plain List, so snapshot,
+          // mutate, and write the result back.
+          def compilerArgsList = new ArrayList<String>(options.compilerArgs.get())
+          setCompileAndRuntimeJavaVersion(compilerArgsList, testJavaVersion)
+          options.compilerArgs.set(compilerArgsList)
           project.ext.setJavaVerOptions(options, testJavaVersion)
           if (testJavaVersion == '25') {
             // TODO: Upgrade errorprone version to support Java25. Currently compile crashes
@@ -1798,8 +1816,12 @@ class BeamModulePlugin implements Plugin<Project> {
           //
           // Consider re-enabling if we can get annotations for the generated
           // code and test libraries we use.
-          checkerFramework {
-            skipCheckerFramework = true
+          // The per-task checkerFramework extension only exists when the plugin was
+          // applied (now gated behind -PenableCheckerFramework=true; see applyJavaNature).
+          if (extensions.findByName('checkerFramework') != null) {
+            checkerFramework {
+              skipCheckerFramework = true
+            }
           }
         }
 
