@@ -47,19 +47,22 @@ dependencies {
 }
 
 jmh {
-    configurations.jammAgent.resolvedConfiguration.files.each {
+    // Gradle 9 removed ResolvedConfiguration.files; resolve the configuration's files directly.
+    configurations.jammAgent.files.each {
         jvmArgs '-javaagent:' + it
     }
 }
 
 jmhTest {
-    configurations.jammAgent.resolvedConfiguration.files.each {
+    // Gradle 9 removed ResolvedConfiguration.files; resolve the configuration's files directly.
+    configurations.jammAgent.files.each {
         jvmArgs '-javaagent:' + it
     }
 }
 
 test {
-    configurations.jammAgent.resolvedConfiguration.files.each {
+    // Gradle 9 removed ResolvedConfiguration.files; resolve the configuration's files directly.
+    configurations.jammAgent.files.each {
         jvmArgs '-javaagent:' + it
     }
 }

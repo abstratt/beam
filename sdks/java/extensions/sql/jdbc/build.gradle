@@ -145,6 +145,7 @@ processResources {
  * `-Pbeam.sql.shell.bundled="sdks:java:extensions:sql:hcatalog"`
  */
 run {
-  mainClassName = "org.apache.beam.sdk.extensions.sql.jdbc.BeamSqlLine"
+  // Gradle 9 removed JavaExec.mainClassName; use the mainClass property.
+  mainClass = "org.apache.beam.sdk.extensions.sql.jdbc.BeamSqlLine"
   standardInput System.in
 }

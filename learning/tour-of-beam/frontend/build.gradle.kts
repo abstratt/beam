@@ -16,6 +16,10 @@
  * limitations under the License.
  */
 
+import org.gradle.process.ExecOperations
+import org.gradle.kotlin.dsl.support.serviceOf
+
+// Gradle 9 removed Project.exec; calls below use the injected ExecOperations service.
 evaluationDependsOn(":playground:frontend:playground_components")
 
 tasks.register("generate") {
@@ -35,7 +39,7 @@ tasks.register("analyze") {
   description = "Analyze dart code"
 
   doLast {
-    exec {
+    project.serviceOf<ExecOperations>().exec {
       executable("dart")
       args("analyze", "lib", "test")
     }
@@ -46,7 +50,7 @@ tasks.register("pubGet") {
   group = "build"
   description = "Get packages for the frontend project"
   doLast {
-    exec {
+    project.serviceOf<ExecOperations>().exec {
       executable("flutter")
       args("pub", "get")
     }
@@ -57,7 +61,7 @@ tasks.register("format") {
   group = "build"
   description = "Idiomatically format Dart source code"
   doLast {
-    exec {
+    project.serviceOf<ExecOperations>().exec {
       executable("dart")
       args("format", "lib", "test")
     }
@@ -69,7 +73,7 @@ tasks.register("run") {
   description = "Run application on Google Chrome"
 
   doLast {
-    exec {
+    project.serviceOf<ExecOperations>().exec {
       executable("flutter")
       args("run", "-d", "chrome")
     }
@@ -84,7 +88,7 @@ tasks.register("test") {
   description = "flutter test"
 
   doLast {
-    exec {
+    project.serviceOf<ExecOperations>().exec {
       executable("flutter")
       args("test")
     }
@@ -108,7 +112,7 @@ tasks.register("generateCode") {
   description = "Generate code"
 
   doLast {
-    exec {
+    project.serviceOf<ExecOperations>().exec {
       executable("flutter")
       args("pub", "run", "build_runner", "build", "--delete-conflicting-outputs")
     }
@@ -120,7 +124,7 @@ tasks.register("cleanFlutter") {
   description = "Remove build artifacts"
 
   doLast {
-    exec {
+    project.serviceOf<ExecOperations>().exec {
       executable("flutter")
       args("clean")
     }
@@ -144,12 +148,12 @@ tasks.register("cleanGenerated") {
 
 val deleteFilesByRegExp: (String) -> Unit = { re ->
   // Prints file names.
-  exec {
+  project.serviceOf<ExecOperations>().exec {
     executable("find")
     args("assets", "lib", "test", "-regex", re)
   }
   // Actually deletes them.
-  exec {
+  project.serviceOf<ExecOperations>().exec {
     executable("find")
     args("assets", "lib", "test", "-regex", re, "-delete")
   }
@@ -176,7 +180,7 @@ fun runIntegrationTest(path: String, url: String) {
   // Run with -PdeviceId=web-server for headless tests.
   val deviceId: String = if (project.hasProperty("deviceId")) project.property("deviceId") as String else "chrome"
 
-  exec {
+  project.serviceOf<ExecOperations>().exec {
     executable = "flutter"
     args(
       "drive",

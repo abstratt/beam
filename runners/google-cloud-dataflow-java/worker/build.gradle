@@ -237,7 +237,8 @@ dependencies {
 }
 
 project.task('validateShadedJarContainsSlf4jJdk14', dependsOn: 'shadowJar') {
-    ext.outFile = project.file("${project.reportsDir}/${name}.out")
+    // Gradle 9 removed Project.reportsDir; use the reporting extension's baseDirectory.
+    ext.outFile = project.file("${project.reporting.baseDirectory.get().asFile}/${name}.out")
     inputs.files(project.configurations.shadow.artifacts.files)
             .withPropertyName("shadowArtifactsFiles")
             .withPathSensitivity(PathSensitivity.RELATIVE)

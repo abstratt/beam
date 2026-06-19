@@ -16,13 +16,17 @@
  * limitations under the License.
  */
 
+import org.gradle.process.ExecOperations
+import org.gradle.kotlin.dsl.support.serviceOf
+
+// Gradle 9 removed Project.exec; calls below use the injected ExecOperations service.
 description = "Apache Beam :: Playground :: Backend"
 
 task("format") {
   group = "build"
   description = "Format backend go code"
   doLast {
-    exec {
+    project.serviceOf<ExecOperations>().exec {
       executable("gofmt")
       args("-w", ".")
     }
@@ -33,7 +37,7 @@ task("tidy") {
   group = "build"
   description = "Run go mod tidy"
   doLast {
-    exec {
+    project.serviceOf<ExecOperations>().exec {
       executable("go")
       args("mod", "tidy")
     }
@@ -44,7 +48,7 @@ val test by tasks.registering {
     group = "verification"
     description = "Test the backend"
     doLast {
-        exec {
+        project.serviceOf<ExecOperations>().exec {
             executable("go")
             args("test", "./...")
         }
@@ -55,13 +59,13 @@ val testWithoutCache by tasks.registering {
     group = "verification"
     description = "Test the backend"
     doFirst {
-        exec {
+        project.serviceOf<ExecOperations>().exec {
             executable("go")
             args("clean", "-testcache")
         }
     }
     doLast {
-        exec {
+        project.serviceOf<ExecOperations>().exec {
             executable("go")
             args("test", "./...")
         }
@@ -70,7 +74,7 @@ val testWithoutCache by tasks.registering {
 
 task("removeUnusedSnippet") {
     doLast {
-      exec {
+      project.serviceOf<ExecOperations>().exec {
          executable("go")
          args("run", "cmd/remove_unused_snippets/remove_unused_snippets.go", "cleanup",
           "-day_diff", System.getProperty("dayDiff"), "-project_id", System.getProperty("projectId"),
@@ -81,7 +85,7 @@ task("removeUnusedSnippet") {
 
 task("removeSnippet") {
     doLast {
-      exec {
+      project.serviceOf<ExecOperations>().exec {
          executable("go")
          args("run", "cmd/remove_unused_snippets/remove_unused_snippets.go", "remove",
           "-snippet_id", System.getProperty("snippetId"), "-project_id", System.getProperty("projectId"),
@@ -94,7 +98,7 @@ task("benchmarkPrecompiledObjects") {
   group = "verification"
   description = "Run benchmarks for precompiled objects"
   doLast {
-    exec {
+    project.serviceOf<ExecOperations>().exec {
       executable("go")
       args("test", "-bench", ".", "-benchmem", "./internal/cloud_bucket/...")
     }
@@ -105,7 +109,7 @@ task("benchmarkCodeProcessing") {
   group = "verification"
   description = "Run benchmarks for code processing"
   doLast {
-    exec {
+    project.serviceOf<ExecOperations>().exec {
       executable("go")
       args("test", "-run=^$", "-bench", ".", "-benchmem", "./internal/code_processing/...")
     }
@@ -120,7 +124,7 @@ task("checkFormat") {
   doLast {
     val stdout = java.io.ByteArrayOutputStream()
 
-    exec {
+    project.serviceOf<ExecOperations>().exec {
       executable("gofmt")
       args("-l", "-e", "-d", ".")
       standardOutput = stdout
@@ -134,7 +138,7 @@ task("checkFormat") {
 
 task("installLinter") {
   doLast {
-    exec {
+    project.serviceOf<ExecOperations>().exec {
       executable("sh")
       args("env_setup.sh")
     }
@@ -144,7 +148,7 @@ task("installLinter") {
 task("runLint") {
   dependsOn(":playground:backend:installLinter")
   doLast {
-    exec {
+    project.serviceOf<ExecOperations>().exec {
       executable("golangci-lint")
       args("run", "cmd/server/...")
     }

@@ -74,7 +74,8 @@ class VendorJavaPlugin implements Plugin<Project> {
       VendorJavaPluginConfig config = it ? it as VendorJavaPluginConfig : new VendorJavaPluginConfig()
 
       project.apply plugin: 'base'
-      project.archivesBaseName = config.artifactId
+      // Gradle 9 removed Project.archivesBaseName; use the base plugin's archivesName Property.
+      project.base.archivesName.set(config.artifactId)
 
       if (!isRelease(project)) {
         config.version += '-SNAPSHOT'
@@ -303,7 +304,8 @@ artifactId=${project.name}
 
                     if (it instanceof ProjectDependency) {
                       dependencyNode.appendNode('groupId', it.getDependencyProject().mavenGroupId)
-                      dependencyNode.appendNode('artifactId', it.getDependencyProject().archivesBaseName)
+                      // Gradle 9 removed Project.archivesBaseName; read it from the base extension.
+                      dependencyNode.appendNode('artifactId', it.getDependencyProject().base.archivesName.get())
                       dependencyNode.appendNode('version', it.version)
                       dependencyNode.appendNode('scope', param.scope)
                       appendClassifier(it)
