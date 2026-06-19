@@ -1215,7 +1215,8 @@ class BeamModulePlugin implements Plugin<Project> {
         include "**/*TestCase.class"
         // fixes issues with test filtering on multi-module project
         // see https://discuss.gradle.org/t/multi-module-build-fails-with-tests-filter/25835
-        filter { setFailOnNoMatchingTests(false) }
+        // TestFilter.setFailOnNoMatchingTests was removed; the property is now Property<Boolean>.
+        filter { getFailOnNoMatchingTests().set(false) }
       }
 
       project.tasks.withType(Test).configureEach {
@@ -1606,9 +1607,11 @@ class BeamModulePlugin implements Plugin<Project> {
         }
         // As we want to add '-Xlint:-deprecation' we intentionally remove '-Xlint:deprecation' from compilerArgs here,
         // as intellij is adding this, see https://youtrack.jetbrains.com/issue/IDEA-196615
-        options.compilerArgs -= [
+        // compilerArgs is now a ListProperty; Groovy has no -= operator for it, so
+        // resolve the current value, subtract, and set it back.
+        options.compilerArgs.set(options.compilerArgs.get() - [
           "-Xlint:deprecation",
-        ]
+        ])
         options.compilerArgs += ([
           '-parameters',
           '-Xlint:all',
