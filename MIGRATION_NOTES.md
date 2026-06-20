@@ -49,23 +49,25 @@ type, so the getter return type is unchanged. No rewrite.
 ### `getTags()` — receiver is the plugin's own `DockerExtension`, not `StandardJavadocDocletOptions`
 - `buildSrc/src/main/groovy/org/apache/beam/gradle/BeamDockerPlugin.groovy` line 287: `ext.getTags()` — `ext` is BeamDockerPlugin's user-defined extension holding a `List<String> tags`.
 
-## Cat-C surviving operators — `+=` / `<<` on `ListProperty`, left unchanged
+## Cat-C operators — `+=` / `<<` on `ListProperty`
 
-`arguments`, `args`, `compilerArgs`, and `jvmArgs` all migrate to `ListProperty<String>`,
-but Gradle defines `leftShift`/`plus`/`addAll` on `ListProperty` for Groovy and ships the
-`plusAssign` extension (auto-imported in `.gradle.kts`) for Kotlin, so `+=` and `<<` keep
-compiling and behaving identically. Per `MIGRATION_RULES.md` ("Groovy DSL is different — `<<`
-and `+=` survive") these must NOT be rewritten. The only operator without a surviving form,
-`compilerArgs -=` at BeamModulePlugin line ~1608, was rewritten to `.set(... - [...])` and is
-not listed here.
+`arguments`, `args`, `compilerArgs`, and `jvmArgs` all migrate to `ListProperty<String>`. The
+`g951-to-PAPI-20260609` preview distribution does **not** keep the Groovy `+=` (`plus`) operator on
+`DefaultListProperty` (`No signature of method: DefaultListProperty.plus()`), so every `+=`/`<<`
+site that actually gets evaluated must be rewritten to `.addAll(...)`/`.add(...)`. The
+`BeamModulePlugin.groovy` sites and `compilerArgs -=` were exercised during `./gradlew help` and
+have been rewritten (removed from this file). The sites below were **not** reached during `help`
+configuration (they live in task-config closures for runners/SDKs that `help` does not realize);
+they are deferred to the `assemble` pass (task 08), which will surface any that need the same
+`.addAll(...)`/`.add(...)` rewrite. Kotlin `arguments +=` in `build.gradle.kts` keeps compiling via
+the implicit `plusAssign` extension and is left as-is.
 
-- `build.gradle.kts` lines 1039, 1040, 1042, 1043: `arguments += ...` on an `AntlrTask` (Kotlin `plusAssign`, implicit import).
-- `buildSrc/src/main/groovy/org/apache/beam/gradle/BeamModulePlugin.groovy` lines 986, 991, 996, 1002, 1007, 1012, 1019, 1547, 1597, 1600, 1612, 1622: `options.compilerArgs += [...]` / `options.forkOptions.jvmArgs += ...` (Groovy `+=` on `ListProperty`).
-- `runners/flink/job-server/flink_job_server.gradle` lines 111, 113, 115, 117, 119, 121, 123, 130: `args += [...]` / `jvmArgs += [...]` (Groovy).
-- `runners/spark/job-server/spark_job_server.gradle` lines 75, 77, 79, 81, 88: `args += [...]` / `jvmArgs += [...]` (Groovy).
-- `runners/spark/spark_runner.gradle` lines 211, 361, 430, 495, 580, 602: `jvmArgs += sparkTestJvmArgs()` (Groovy).
-- `sdks/go/test/load/build.gradle` line 28: `arguments += "..."` (Groovy).
-- `sdks/java/core/build.gradle` lines 47, 145: `arguments += ["-visitor"]` / `options.compilerArgs += ['-Xlint:-rawtypes']` (Groovy).
+- `build.gradle.kts` lines 1039, 1040, 1042, 1043: `arguments += ...` on an `AntlrTask` (Kotlin `plusAssign`, implicit import — survives).
+- `runners/flink/job-server/flink_job_server.gradle` lines 111, 113, 115, 117, 119, 121, 123, 130: `args += [...]` / `jvmArgs += [...]` (Groovy) — confirm at task 08.
+- `runners/spark/job-server/spark_job_server.gradle` lines 75, 77, 79, 81, 88: `args += [...]` / `jvmArgs += [...]` (Groovy) — confirm at task 08.
+- `runners/spark/spark_runner.gradle` lines 211, 361, 430, 495, 580, 602: `jvmArgs += sparkTestJvmArgs()` (Groovy) — confirm at task 08.
+- `sdks/go/test/load/build.gradle` line 28: `arguments += "..."` (Groovy) — confirm at task 08.
+- `sdks/java/core/build.gradle` lines 47, 145: `arguments += ["-visitor"]` / `options.compilerArgs += ['-Xlint:-rawtypes']` (Groovy) — confirm at task 08.
 
 ## Cat-D assignments — deferred to compile passes (tasks 07/08), or local-var false positives
 
