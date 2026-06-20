@@ -20,6 +20,9 @@ package org.apache.beam.gradle
 
 import static java.util.UUID.randomUUID
 
+import javax.inject.Inject
+import org.gradle.process.ExecOperations
+
 import com.github.jengelman.gradle.plugins.shadow.tasks.ShadowJar
 import groovy.json.JsonOutput
 import groovy.json.JsonSlurper
@@ -65,6 +68,14 @@ import org.gradle.testing.jacoco.tasks.JacocoReport
 class BeamModulePlugin implements Plugin<Project> {
 
   static final Logger logger = Logger.getLogger(BeamModulePlugin.class.getName())
+
+  // Gradle 9 removed Project.exec; obtain the injected ExecOperations service instead.
+  private final ExecOperations execOperations
+
+  @Inject
+  BeamModulePlugin(ExecOperations execOperations) {
+    this.execOperations = execOperations
+  }
 
   /** Licence header enforced by spotless */
   static final String javaLicenseHeader = """/*
@@ -2328,7 +2339,7 @@ class BeamModulePlugin implements Plugin<Project> {
 
       def goPrepare = project.tasks.register("goPrepare") {
         description "Prepare ${project.ext.goVersion} for builds and tests."
-        project.exec {
+        execOperations.exec {
           executable 'sh'
           args '-c', "${goRootDir}/prepare_go_version.sh --version ${project.ext.goVersion}"
         }
@@ -2340,7 +2351,7 @@ class BeamModulePlugin implements Plugin<Project> {
         ext.outputLocation = './build/bin/${GOOS}_${GOARCH}/'
         doLast {
           for (goarch in project.containerArchitectures()) {
-            project.exec {
+            execOperations.exec {
               // Set these so the substitutions work.
               // May cause issues for the folks running gradle commands on other architectures
               // and operating systems.
@@ -2357,7 +2368,7 @@ class BeamModulePlugin implements Plugin<Project> {
       project.tasks.register("goTest") {
         dependsOn goBuild
         doLast {
-          project.exec {
+          execOperations.exec {
             executable 'sh'
             args '-c', "${project.ext.goCmd} test ./..."
           }
@@ -2744,7 +2755,7 @@ class BeamModulePlugin implements Plugin<Project> {
           ]
           def cmdArgs = project.project(':sdks:python').mapToArgString(beamPythonTestPipelineOptions)
 
-          project.exec {
+          execOperations.exec {
             // environment variable to indicate that jars have been built
             environment "EXPANSION_JARS", config.expansionProjectPaths
             String additionalDependencyCmd = ""
@@ -3034,7 +3045,7 @@ class BeamModulePlugin implements Plugin<Project> {
           ]
           def cmdArgs = project.project(':sdks:python').mapToArgString(beamPythonTestPipelineOptions)
 
-          project.exec {
+          execOperations.exec {
             // Following env variable has to be set to make sure that the tests do not pass trivially.
             environment "TRANSFORM_SERVICE_PORT", externalPort
             executable 'sh'
@@ -3097,11 +3108,11 @@ class BeamModulePlugin implements Plugin<Project> {
             "--clear",
             "${project.ext.envdir}",
           ]
-          project.exec {
+          execOperations.exec {
             executable 'sh'
             args '-c', virtualenvCmd.join(' ')
           }
-          project.exec {
+          execOperations.exec {
             executable 'sh'
             // TODO: https://github.com/apache/beam/issues/29022
             // pip 23.3 is failing due to Hash mismatch between expected SHA of the packaged and actual SHA.
@@ -3156,7 +3167,7 @@ class BeamModulePlugin implements Plugin<Project> {
             installTargets = "${distTarBall}[${packages},${extra}]"
           }
           def uvCacheDir = "${project.ext.envdir}/.uv_cache"
-          project.exec {
+          execOperations.exec {
             executable 'sh'
             // Default uv cache is global; py310/py314 installGcpTest fight over the same lock.
             args '-c', ". \"${project.ext.envdir}/bin/activate\" && pip install uv && uv pip install --cache-dir \"${uvCacheDir}\" --pre \"${installTargets}\""
@@ -3226,7 +3237,7 @@ class BeamModulePlugin implements Plugin<Project> {
                 include "**/apache_beam-*cp${pythonVersionNumber}*manylinux*.whl"
               }
               String packageFilename = collection.singleFile.toString()
-              project.exec {
+              execOperations.exec {
                 if (testJavaHome) {
                   environment "JAVA_HOME", testJavaHome
                 }
@@ -3239,7 +3250,7 @@ class BeamModulePlugin implements Plugin<Project> {
             doLast {
               project.copy { from project.pythonSdkDeps; into copiedSrcRoot }
               def copiedPyRoot = "${copiedSrcRoot}/sdks/python"
-              project.exec {
+              execOperations.exec {
                 if (testJavaHome) {
                   environment "JAVA_HOME", testJavaHome
                 }
@@ -3284,7 +3295,7 @@ class BeamModulePlugin implements Plugin<Project> {
 
             def cmdArgs = project.mapToArgString(argMap)
             def runScriptsDir = "${pythonRootDir}/scripts"
-            project.exec {
+            execOperations.exec {
               executable 'sh'
               args '-c', ". ${project.ext.envdir}/bin/activate && ${runScriptsDir}/run_integration_test.sh ${cmdArgs}"
             }
@@ -3340,7 +3351,7 @@ class BeamModulePlugin implements Plugin<Project> {
                 "--environment_config=${project.property('environmentConfig')}"
               ]
             }
-            project.exec {
+            execOperations.exec {
               executable 'sh'
               args '-c', ". ${project.ext.envdir}/bin/activate && python -m apache_beam.examples.wordcount ${options.join(' ')}"
               // TODO: Check that the output file is generated and runs.

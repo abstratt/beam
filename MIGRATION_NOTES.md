@@ -98,3 +98,16 @@ is `.set(...)`/`.setFrom(...)` per the property's kind. Resolve against task-07 
 - `buildSrc/src/main/groovy/org/apache/beam/gradle/IoPerformanceTestUtilities.groovy` lines 32, 33: `testClassesDirs = ...` / `classpath = ...` on `Test` (file_collection) — confirm whether `.setFrom(...)` needed in compiled Groovy.
 - `buildSrc/src/main/groovy/org/apache/beam/gradle/VendorJavaPlugin.groovy` lines 118, 119, 120: GString text interpolation building `pom.properties` (not assignments); lines 229, 230, 231: `groupId`/`artifactId`/`version = config.*` on a `MavenPublication` — confirm at compile time.
 - `buildSrc/src/main/groovy/org/apache/beam/gradle/kafka/KafkaTestUtilities.groovy` lines 35, 36: `testClassesDirs = ...` / `classpath = ...` on `Test` (file_collection) — confirm at compile time.
+
+## Task 08 (`assemble`) — environmental / out-of-scope residual failures
+
+After all Provider-API/Gradle-9-removal fixes, `./gradlew assemble --continue` leaves exactly 5
+failures, all environmental (would fail identically on the unmigrated baseline; not Provider-API
+symptoms). 1100+ tasks (all Java compilation across every module exercising the migrated
+`BeamModulePlugin`) succeed.
+
+1. `:sdks:python:setupVirtualenv` — `Process 'command 'sh'' finished with non-zero exit value 127`: the host lacks the `python<ver>`/`venv` toolchain. (The `project.exec` → injected `ExecOperations` fix in `BeamModulePlugin.groovy` made the task run; the residual 127 is host toolchain, not migration.)
+2. `:sdks:python:test-suites:tox:pycommon:setupVirtualenv` — same `sh` exit 127.
+3. `:sdks:java:extensions:sql:generateFmppSources` — `Connect timed out` to `repository.apache.org` resolving `oro`/`bsh`/`xml-resolver` (network).
+4. `:sdks:java:extensions:sbe:compileJava` — `org.agrona:agrona` unresolved; `maven3` repo disabled after the network timeout (network).
+5. `:it:splunk:compileJava` — `com.splunk:splunk:1.9.4` `Connect timed out` to `repository.apache.org` (network).
