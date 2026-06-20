@@ -67,7 +67,7 @@ task validatesRunnerBatch(type: Test) {
     systemProperty "beamTestPipelineOptions", JsonOutput.toJson(["--runner=TestJetRunner"])
 
     classpath = configurations.validatesRunner
-    testClassesDirs = files(project(":sdks:java:core").sourceSets.test.output.classesDirs)
+    testClassesDirs = files(rootProject.project(":sdks:java:core").sourceSets.test.output.classesDirs)
     useJUnit {
         includeCategories 'org.apache.beam.sdk.testing.ValidatesRunner'
         // Should be run only in a properly configured SDK harness environment
@@ -120,8 +120,8 @@ task needsRunnerTests(type: Test) {
     systemProperty "beamTestPipelineOptions", JsonOutput.toJson(["--runner=TestJetRunner"])
 
     classpath = configurations.needsRunner
-    testClassesDirs += files(project(":runners:core-java").sourceSets.test.output.classesDirs)
-    testClassesDirs += files(project(":sdks:java:core").sourceSets.test.output.classesDirs)
+    testClassesDirs += files(rootProject.project(":runners:core-java").sourceSets.test.output.classesDirs)
+    testClassesDirs += files(rootProject.project(":sdks:java:core").sourceSets.test.output.classesDirs)
     useJUnit {
         includeCategories "org.apache.beam.sdk.testing.NeedsRunner"
         excludeCategories "org.apache.beam.sdk.testing.LargeKeys\$Above100MB"

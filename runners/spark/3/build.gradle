@@ -77,7 +77,8 @@ sparkVersions.each { kv ->
     group = "Verification"
     description = "Verifies code compatibility with Spark $kv.value"
     classpath = configurations."sparkVersion$kv.key" + sourceSets.test.runtimeClasspath
-    systemProperties test.systemProperties
+    // Test.systemProperties is now a MapProperty; resolve it to a Map for the systemProperties(Map) method.
+    systemProperties test.systemProperties.get()
 
     include "**/*.class"
     maxParallelForks 4

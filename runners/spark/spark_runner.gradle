@@ -34,7 +34,7 @@ applyJavaNature(
   enableStrictDependencies: true,
   requireJavaVersion: (isSparkAtLeast("4.0.0") ? org.gradle.api.JavaVersion.VERSION_17 : null),
   automaticModuleName: 'org.apache.beam.runners.spark',
-  archivesBaseName: (project.hasProperty('archives_base_name') ? archives_base_name : archivesBaseName),
+  archivesBaseName: (project.hasProperty('archives_base_name') ? archives_base_name : project.name),
   exportJavadoc: (project.hasProperty('exportJavadoc') ? exportJavadoc : true),
   classesTriggerCheckerBugs: [
     'Aggregators': 'https://github.com/typetools/checker-framework/issues/6388#issuecomment-1885532351',
@@ -303,7 +303,7 @@ dependencies {
   validatesRunner project(path: ":sdks:java:core", configuration: "shadowTest")
   validatesRunner project(path: ":runners:core-java", configuration: "testRuntimeMigration")
   validatesRunner project(":sdks:java:io:hadoop-format")
-  validatesRunner project(":sdks:java:io:hadoop-format").sourceSets.test.output
+  validatesRunner rootProject.project(":sdks:java:io:hadoop-format").sourceSets.test.output
   validatesRunner project(path: ":examples:java", configuration: "testRuntimeMigration")
   validatesRunner project(path: project.path, configuration: "testRuntimeMigration")
   hadoopVersions.each { kv ->
@@ -363,8 +363,8 @@ def applyBatchValidatesRunnerSetup = { Test it ->
 
   it.classpath = project.configurations.validatesRunner
   it.testClassesDirs = project.files(
-          project(":sdks:java:core").sourceSets.test.output.classesDirs,
-          project(":runners:core-java").sourceSets.test.output.classesDirs,
+          rootProject.project(":sdks:java:core").sourceSets.test.output.classesDirs,
+          rootProject.project(":runners:core-java").sourceSets.test.output.classesDirs,
   )
 
   it.maxParallelForks 4
@@ -431,8 +431,8 @@ def validatesRunnerStreaming = tasks.register("validatesRunnerStreaming", Test) 
 
   classpath = configurations.validatesRunner
   testClassesDirs += files(
-    project(":sdks:java:core").sourceSets.test.output.classesDirs,
-    project(":runners:core-java").sourceSets.test.output.classesDirs,
+    rootProject.project(":sdks:java:core").sourceSets.test.output.classesDirs,
+    rootProject.project(":runners:core-java").sourceSets.test.output.classesDirs,
   )
 
   maxParallelForks 4
@@ -497,8 +497,8 @@ tasks.register("validatesStructuredStreamingRunnerBatch", Test) {
 
   classpath = configurations.validatesRunner
   testClassesDirs = files(
-    project(":sdks:java:core").sourceSets.test.output.classesDirs,
-    project(":runners:core-java").sourceSets.test.output.classesDirs,
+    rootProject.project(":sdks:java:core").sourceSets.test.output.classesDirs,
+    rootProject.project(":runners:core-java").sourceSets.test.output.classesDirs,
   )
   testClassesDirs += files(project.sourceSets.test.output.classesDirs)
 
@@ -583,7 +583,7 @@ tasks.register("examplesIntegrationTest", Test) {
   include '**/*IT.class'
   maxParallelForks 4
   classpath = configurations.validatesRunner
-  testClassesDirs = files(project(":examples:java").sourceSets.test.output.classesDirs)
+  testClassesDirs = files(rootProject.project(":examples:java").sourceSets.test.output.classesDirs)
   useJUnit {
     filter {
       // TODO (https://github.com/apache/beam/issues/21344) Fix integration Tests to run with SparkRunner: Failed to read from sharded output

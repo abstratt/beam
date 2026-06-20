@@ -17,6 +17,8 @@
  */
 
 import java.io.FileOutputStream
+import org.gradle.process.ExecOperations
+import org.gradle.kotlin.dsl.support.serviceOf
 
 description = "Apache Beam :: Playground :: playground_components Flutter Package"
 
@@ -43,7 +45,7 @@ tasks.register("analyze") {
   description = "Run dart analyzer"
 
   doLast {
-    exec {
+    serviceOf<ExecOperations>().exec {
       executable("dart")
       args("analyze", ".")
     }
@@ -57,7 +59,7 @@ tasks.register("test") {
   description = "Run tests"
 
   doLast {
-    exec {
+    serviceOf<ExecOperations>().exec {
       executable("flutter")
       args("test")
     }
@@ -69,7 +71,7 @@ tasks.register("cleanFlutter") {
   description = "Remove build artifacts"
 
   doLast {
-    exec {
+    serviceOf<ExecOperations>().exec {
       executable("flutter")
       args("clean")
     }
@@ -81,7 +83,7 @@ tasks.register("pubGet") {
   description = "Install dependencies"
 
   doLast {
-    exec {
+    serviceOf<ExecOperations>().exec {
       executable("flutter")
       args("pub", "get")
     }
@@ -105,13 +107,13 @@ tasks.register("cleanGenerated") {
 val deleteFilesByRegExp by extra(
   fun(re: String) {
     // Prints file names.
-    exec {
+    serviceOf<ExecOperations>().exec {
       executable("find")
       args("assets", "lib", "test", "-regex", re)
     }
 
     // Actually deletes them.
-    exec {
+    serviceOf<ExecOperations>().exec {
       executable("find")
       args("assets", "lib", "test", "-regex", re, "-delete")
     }
@@ -127,7 +129,7 @@ tasks.register("generateCode") {
   description = "Generate code"
 
   doLast {
-    exec {
+    serviceOf<ExecOperations>().exec {
       executable("flutter")
       args("pub", "run", "build_runner", "build", "--delete-conflicting-outputs")
     }
@@ -146,7 +148,7 @@ tasks.register("extractBeamSymbols") {
 
 tasks.register("ensureSymbolsDirectoryExists") {
   doLast {
-    exec {
+    serviceOf<ExecOperations>().exec {
       executable("mkdir")
       args("-p", "assets/symbols")
     }
@@ -155,7 +157,7 @@ tasks.register("ensureSymbolsDirectoryExists") {
 
 tasks.register("extractBeamSymbolsGo") {
   doLast {
-    exec {
+    serviceOf<ExecOperations>().exec {
       workingDir("tools/extract_symbols_go")
       executable("go")
       args(
@@ -174,7 +176,7 @@ tasks.register("extractBeamSymbolsJava") {
 
 tasks.register("extractBeamSymbolsPython") {
   doLast {
-    exec {
+    serviceOf<ExecOperations>().exec {
       executable("python3")
       args(
         "tools/extract_symbols_python/extract_symbols_python.py",

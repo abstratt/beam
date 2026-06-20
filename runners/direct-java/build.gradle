@@ -128,8 +128,8 @@ task needsRunnerTests(type: Test) {
   classpath = configurations.needsRunner
   // NOTE: We only add to the test class dirs to ensure that the direct runner
   // tests (i.e., those from this subproject) get scanned.
-  testClassesDirs += files(project(":runners:core-java").sourceSets.test.output.classesDirs)
-  testClassesDirs += files(project(":sdks:java:core").sourceSets.test.output.classesDirs)
+  testClassesDirs += files(rootProject.project(":runners:core-java").sourceSets.test.output.classesDirs)
+  testClassesDirs += files(rootProject.project(":sdks:java:core").sourceSets.test.output.classesDirs)
   useJUnit {
 
     filter {
@@ -166,8 +166,8 @@ task validatesRunner(type: Test) {
   classpath = configurations.validatesRunner
   // NOTE: We only add to the test class dirs to ensure that the direct runner
   // tests (i.e., those from this subproject) get scanned.
-  testClassesDirs += files(project(":runners:core-java").sourceSets.test.output.classesDirs)
-  testClassesDirs += files(project(":sdks:java:core").sourceSets.test.output.classesDirs)
+  testClassesDirs += files(rootProject.project(":runners:core-java").sourceSets.test.output.classesDirs)
+  testClassesDirs += files(rootProject.project(":sdks:java:core").sourceSets.test.output.classesDirs)
   useJUnit {
     includeCategories "org.apache.beam.sdk.testing.ValidatesRunner"
     // Should be run only in a properly configured SDK harness environment
@@ -188,7 +188,7 @@ tasks.register("validatesRunnerSickbay", Test) {
   ])
 
   classpath = configurations.needsRunner
-  testClassesDirs = files(project(":sdks:java:core").sourceSets.test.output.classesDirs)
+  testClassesDirs = files(rootProject.project(":sdks:java:core").sourceSets.test.output.classesDirs)
 
   filter {
     for (String test : sickbayTests) {
@@ -234,7 +234,7 @@ task examplesIntegrationTest(type: Test) {
   include '**/*IT.class'
   maxParallelForks 4
   classpath = configurations.examplesJavaIntegrationTest
-  testClassesDirs = files(project(":examples:java").sourceSets.test.output.classesDirs)
+  testClassesDirs = files(rootProject.project(":examples:java").sourceSets.test.output.classesDirs)
   useJUnit {
     filter{
       // TODO (https://github.com/apache/beam/issues/21344) Fix integration Tests to run with DirectRunner: Timeout error

@@ -152,7 +152,7 @@ def createUlrValidatesRunnerTask = { name, environmentType, dockerImageTask = ""
         "--defaultEnvironmentType=${environmentType}",
         jobEndpointOption
     ])
-    testClassesDirs = files(project(":sdks:java:core").sourceSets.test.output.classesDirs)
+    testClassesDirs = files(rootProject.project(":sdks:java:core").sourceSets.test.output.classesDirs)
     useJUnit {
       includeCategories 'org.apache.beam.sdk.testing.ValidatesRunner'
       // Should be run only in a properly configured SDK harness environment
@@ -244,7 +244,7 @@ tasks.register("validatesRunnerSickbay", Test) {
   ])
 
   classpath = configurations.validatesRunner
-  testClassesDirs = files(project(":sdks:java:core").sourceSets.test.output.classesDirs)
+  testClassesDirs = files(rootProject.project(":sdks:java:core").sourceSets.test.output.classesDirs)
 
   filter {
     for (String test : sickbayTests) {

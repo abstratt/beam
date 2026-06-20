@@ -16,22 +16,17 @@
  * limitations under the License.
  */
 
+// Gradle 9 removed Project.exec; use the ProviderFactory.exec API to capture command output.
 ext.getGitCommitHash = () -> {
-   def stdout = new ByteArrayOutputStream()
-   exec {
+   return providers.exec {
       executable('git')
       args('rev-parse', 'HEAD')
-      standardOutput = stdout
-   }
-   return stdout.toString().trim()
+   }.standardOutput.asText.get().trim()
 } as Closure<String>
 
 ext.getGitCommitTimestamp = () -> {
-   def stdout = new ByteArrayOutputStream()
-   exec {
+   return providers.exec {
       executable('git')
       args('show', '-s', '--format=%ct', 'HEAD')
-      standardOutput = stdout
-   }
-   return stdout.toString().trim()
+   }.standardOutput.asText.get().trim()
 } as Closure<String>

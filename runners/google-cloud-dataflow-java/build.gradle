@@ -148,7 +148,7 @@ def dataflowPostCommitTempRoot = project.findProperty('gcpTempRoot') ?: 'gs://te
 def dataflowPostCommitTempRootKms = project.findProperty('gcpTempRootKms') ?: 'gs://temp-storage-for-end-to-end-tests-cmek'
 def dataflowUploadTemp = project.findProperty('gcpTempRoot') ?: 'gs://temp-storage-for-upload-tests'
 def testFilesToStage = project.findProperty('filesToStage') ?: 'test.txt'
-def dataflowLegacyWorkerJar = project.findProperty('dataflowWorkerJar') ?: project(":runners:google-cloud-dataflow-java:worker").shadowJar.archivePath
+def dataflowLegacyWorkerJar = project.findProperty('dataflowWorkerJar') ?: project(":runners:google-cloud-dataflow-java:worker").shadowJar.archiveFile.get().asFile
 def dataflowKmsKey = project.findProperty('dataflowKmsKey') ?: "projects/apache-beam-testing/locations/global/keyRings/beam-it/cryptoKeys/test"
 def firestoreDb = project.findProperty('firestoreDb') ?: 'firestoredb'
 
@@ -236,8 +236,8 @@ def createLegacyWorkerValidatesRunnerTest = { Map args ->
     // to the number of CPU cores, but can be increased by setting --max-workers=N.
     maxParallelForks Integer.MAX_VALUE
     classpath = configurations.validatesRunner
-    testClassesDirs = files(project(":sdks:java:core").sourceSets.test.output.classesDirs) +
-      files(project(project.path).sourceSets.test.output.classesDirs)
+    testClassesDirs = files(rootProject.project(":sdks:java:core").sourceSets.test.output.classesDirs) +
+      files(rootProject.project(project.path).sourceSets.test.output.classesDirs)
     useJUnit {
       includeCategories 'org.apache.beam.sdk.testing.ValidatesRunner'
       commonLegacyExcludeCategories.each {
@@ -269,8 +269,8 @@ def createRunnerV2ValidatesRunnerTest = { Map args ->
     // to the number of CPU cores, but can be increased by setting --max-workers=N.
     maxParallelForks Integer.MAX_VALUE
     classpath = configurations.validatesRunner
-    testClassesDirs = files(project(":sdks:java:core").sourceSets.test.output.classesDirs) +
-      files(project(project.path).sourceSets.test.output.classesDirs)
+    testClassesDirs = files(rootProject.project(":sdks:java:core").sourceSets.test.output.classesDirs) +
+      files(rootProject.project(project.path).sourceSets.test.output.classesDirs)
     useJUnit {
       includeCategories 'org.apache.beam.sdk.testing.ValidatesRunner'
       commonRunnerV2ExcludeCategories.each {
@@ -683,7 +683,7 @@ task googleCloudPlatformLegacyWorkerIntegrationTest(type: Test, dependsOn: copyG
   exclude '**/gcp/spanner/changestreams/it/*.class'
   maxParallelForks 4
   classpath = configurations.googleCloudPlatformIntegrationTest
-  testClassesDirs = files(project(":sdks:java:io:google-cloud-platform").sourceSets.test.output.classesDirs)
+  testClassesDirs = files(rootProject.project(":sdks:java:io:google-cloud-platform").sourceSets.test.output.classesDirs)
   useJUnit {
     excludeCategories "org.apache.beam.sdk.testing.UsesKms"
     filter {
@@ -716,7 +716,7 @@ task googleCloudPlatformLegacyWorkerKmsIntegrationTest(type: Test) {
   exclude '**/BigQueryKmsKeyIT.class'  // Only needs to run on direct runner.
   maxParallelForks 4
   classpath = configurations.googleCloudPlatformIntegrationTest
-  testClassesDirs = files(project(":sdks:java:io:google-cloud-platform").sourceSets.test.output.classesDirs)
+  testClassesDirs = files(rootProject.project(":sdks:java:io:google-cloud-platform").sourceSets.test.output.classesDirs)
   useJUnit {
     includeCategories "org.apache.beam.sdk.testing.UsesKms"
   }
@@ -748,7 +748,7 @@ task googleCloudPlatformRunnerV2IntegrationTest(type: Test) {
 
   maxParallelForks 4
   classpath = configurations.googleCloudPlatformIntegrationTest
-  testClassesDirs = files(project(":sdks:java:io:google-cloud-platform").sourceSets.test.output.classesDirs)
+  testClassesDirs = files(rootProject.project(":sdks:java:io:google-cloud-platform").sourceSets.test.output.classesDirs)
   useJUnit {
     filter {
       // Error handling tests, only needs to run on direct runner
@@ -782,7 +782,7 @@ tasks.register('examplesJavaRunnerV2IntegrationTest', Test.class) {
 
   maxParallelForks 4
   classpath = configurations.examplesJavaIntegrationTest
-  testClassesDirs = files(project(":examples:java").sourceSets.test.output.classesDirs)
+  testClassesDirs = files(rootProject.project(":examples:java").sourceSets.test.output.classesDirs)
   useJUnit { }
 }
 
@@ -799,7 +799,7 @@ tasks.register('examplesJavaRunnerV2IntegrationTestDistroless', Test.class) {
 
   maxParallelForks 4
   classpath = configurations.examplesJavaIntegrationTest
-  testClassesDirs = files(project(":examples:java").sourceSets.test.output.classesDirs)
+  testClassesDirs = files(rootProject.project(":examples:java").sourceSets.test.output.classesDirs)
   useJUnit { }
 }
 
@@ -821,7 +821,7 @@ task coreSDKJavaLegacyWorkerIntegrationTest(type: Test) {
   exclude '**/RequiresStableInputIT.class'
   maxParallelForks 4
   classpath = configurations.coreSDKJavaIntegrationTest
-  testClassesDirs = files(project(":sdks:java:core").sourceSets.test.output.classesDirs)
+  testClassesDirs = files(rootProject.project(":sdks:java:core").sourceSets.test.output.classesDirs)
   useJUnit { }
 }
 
@@ -836,7 +836,7 @@ task coreSDKJavaRunnerV2IntegrationTest(type: Test) {
   exclude '**/RequiresStableInputIT.class'
   maxParallelForks 4
   classpath = configurations.coreSDKJavaIntegrationTest
-  testClassesDirs = files(project(":sdks:java:core").sourceSets.test.output.classesDirs)
+  testClassesDirs = files(rootProject.project(":sdks:java:core").sourceSets.test.output.classesDirs)
   useJUnit { }
 }
 
@@ -855,7 +855,7 @@ tasks.register("examplesJavaRunnerV2PreCommit", Test.class) {
 
   maxParallelForks 4
   classpath = configurations.examplesJavaIntegrationTest
-  testClassesDirs = files(project(":examples:java").sourceSets.test.output.classesDirs)
+  testClassesDirs = files(rootProject.project(":examples:java").sourceSets.test.output.classesDirs)
   useJUnit { }
 }
 
@@ -868,7 +868,7 @@ tasks.register("examplesJavaDistrolessRunnerV2PreCommit", Test.class) {
 
   maxParallelForks 4
   classpath = configurations.examplesJavaIntegrationTest
-  testClassesDirs = files(project(":examples:java").sourceSets.test.output.classesDirs)
+  testClassesDirs = files(rootProject.project(":examples:java").sourceSets.test.output.classesDirs)
   useJUnit { }
 }
 

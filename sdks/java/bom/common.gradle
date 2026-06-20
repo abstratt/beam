@@ -35,7 +35,8 @@ publishing {
     publications {
         mavenJava(MavenPublication) {
             groupId = project.mavenGroupId
-            artifactId = archivesBaseName
+            // Gradle 9 removed Project.archivesBaseName; java-platform has no base extension, so use the project name (its former default).
+            artifactId = project.name
             version = project.version
             pom {
                 name = project.description

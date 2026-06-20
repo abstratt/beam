@@ -16,13 +16,16 @@
  * limitations under the License.
  */
 
+import org.gradle.process.ExecOperations
+import org.gradle.kotlin.dsl.support.serviceOf
+
 description = "Apache Beam :: Playground"
 
 // generate protobuf client and server stubs
 task("generateProto") {
   group = "build"
   doLast {
-    exec {
+    serviceOf<ExecOperations>().exec {
       executable("buf")
       args("generate")
     }
@@ -32,7 +35,7 @@ task("generateProto") {
 task("lintProto") {
   group = "build"
   doLast {
-    exec {
+    serviceOf<ExecOperations>().exec {
       executable("buf")
       args("lint", "--path", "api/")
     }
@@ -51,7 +54,7 @@ task("dockerComposeLocalUp") {
     description = "Start Playground backend and frontend locally"
 
     doLast {
-        exec {
+        serviceOf<ExecOperations>().exec {
             executable("docker-compose")
             args("-f", "docker-compose.local.yaml", "up", "-d")
         }
@@ -63,7 +66,7 @@ task("dockerComposeLocalDown") {
     description = "Stop Playground backend and frontend locally"
 
     doLast {
-        exec {
+        serviceOf<ExecOperations>().exec {
             executable("docker-compose")
             args("-f", "docker-compose.local.yaml", "down")
         }

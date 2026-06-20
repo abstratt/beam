@@ -59,8 +59,8 @@ task aggregateJavadoc(type: Javadoc) {
   }
 
   def exportedJavadocProjects = getExportedJavadocProjects()
-  source exportedJavadocProjects.collect { project(it).sourceSets.main.allJava }
-  classpath = files(exportedJavadocProjects.collect { project(it).sourceSets.main.compileClasspath })
+  source exportedJavadocProjects.collect { rootProject.project(it).sourceSets.main.allJava }
+  classpath = files(exportedJavadocProjects.collect { rootProject.project(it).sourceSets.main.compileClasspath })
   destinationDir = file("${buildDir}/docs/javadoc")
   // many external link fails, this is expected.
   failOnError = false
