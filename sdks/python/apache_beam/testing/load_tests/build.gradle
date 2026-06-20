@@ -59,7 +59,8 @@ task run(type: Exec, dependsOn: installGcpTest) {
         }
      }
    }
-    setWorkingDir "${project.rootDir}/sdks/python"
+    // workingDir is now a DirectoryProperty; set it from a File since a String no longer coerces.
+    getWorkingDir().set(project.file("${project.rootDir}/sdks/python"))
     commandLine 'sh', '-c', "${project.ext.envdir}/bin/python -m ${mainClass} --test-pipeline-options=\"${parseOptions(loadTestArgs)}\" --ignore-files \'.*py3\\d?\\.py\$\'"
     ignoreExitValue true
 

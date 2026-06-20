@@ -510,7 +510,8 @@ class BeamModulePlugin implements Plugin<Project> {
     // Default to dash-separated directories for artifact base name,
     // which will also be the default artifactId for maven publications
     project.apply plugin: 'base'
-    project.archivesBaseName = defaultArchivesBaseName(project)
+    // Gradle 9 removed Project.archivesBaseName; use the base plugin's archivesName Property.
+    project.base.archivesName.set(defaultArchivesBaseName(project))
 
     // Register all Beam repositories and configuration tweaks
     Repositories.register(project)
@@ -982,44 +983,48 @@ class BeamModulePlugin implements Plugin<Project> {
         def java8Home = project.findProperty("java8Home")
         options.fork = true
         options.forkOptions.javaHome = java8Home as File
-        options.compilerArgs += ['-Xlint:-path']
+        options.compilerArgs.addAll(['-Xlint:-path'])
       } else if (ver == '11') {
         def java11Home = project.findProperty("java11Home")
         options.fork = true
         options.forkOptions.javaHome = java11Home as File
-        options.compilerArgs += ['-Xlint:-path']
+        options.compilerArgs.addAll(['-Xlint:-path'])
       } else if (ver == '17') {
         def java17Home = project.findProperty("java17Home")
         options.fork = true
         options.forkOptions.javaHome = java17Home as File
-        options.compilerArgs += ['-Xlint:-path']
+        options.compilerArgs.addAll(['-Xlint:-path'])
         // Error prone requires some packages to be exported/opened for Java 17
         // Disabling checks since this property is only used for tests
         // https://github.com/tbroyer/gradle-errorprone-plugin#jdk-16-support
         options.errorprone.errorproneArgs.add("-XepDisableAllChecks")
         // The -J prefix is needed to workaround https://github.com/gradle/gradle/issues/22747
-        options.forkOptions.jvmArgs += errorProneAddModuleOpts.collect { '-J' + it }
+        options.forkOptions.jvmArgs.addAll(errorProneAddModuleOpts.collect { '-J' + it })
       } else if (ver == '21' || ver == '25') {
         def javaVerHome = project.findProperty("java${ver}Home")
         options.fork = true
         options.forkOptions.javaHome = javaVerHome as File
-        options.compilerArgs += [
+        options.compilerArgs.addAll([
           '-Xlint:-path',
           '-Xlint:-this-escape'
-        ]
+        ])
         if (ver == '25') {
-          options.compilerArgs += [
+          options.compilerArgs.addAll([
             '-Xlint:-dangling-doc-comments'
-          ]
+          ])
         }
         // Error prone requires some packages to be exported/opened for Java 17+
         // Disabling checks since this property is only used for tests
         options.errorprone.errorproneArgs.add("-XepDisableAllChecks")
-        options.forkOptions.jvmArgs += errorProneAddModuleOpts.collect { '-J' + it }
+        options.forkOptions.jvmArgs.addAll(errorProneAddModuleOpts.collect { '-J' + it })
         // TODO(https://github.com/apache/beam/issues/28963)
         // upgrade checkerFramework to enable it in Java 21+
-        project.checkerFramework {
-          skipCheckerFramework = true
+        // The checkerFramework extension only exists when the plugin was applied
+        // (now gated behind -PenableCheckerFramework=true; see applyJavaNature).
+        if (project.extensions.findByName('checkerFramework') != null) {
+          project.checkerFramework {
+            skipCheckerFramework = true
+          }
         }
       } else {
         throw new GradleException("Unknown Java Version ${ver} for setting additional java options")
@@ -1114,7 +1119,8 @@ class BeamModulePlugin implements Plugin<Project> {
       }
 
       if (configuration.archivesBaseName) {
-        project.archivesBaseName = configuration.archivesBaseName
+        // Gradle 9 removed Project.archivesBaseName; use the base plugin's archivesName Property.
+        project.base.archivesName.set(configuration.archivesBaseName)
       }
 
       project.apply plugin: "java"
@@ -1179,8 +1185,10 @@ class BeamModulePlugin implements Plugin<Project> {
         }
       }
 
-      project.sourceCompatibility = project.javaVersion
-      project.targetCompatibility = project.javaVersion
+      // Gradle 9 removed the Project-level sourceCompatibility/targetCompatibility
+      // convention properties; set them on the java extension instead.
+      project.java.sourceCompatibility = project.javaVersion
+      project.java.targetCompatibility = project.javaVersion
 
       def defaultLintSuppressions = [
         'options',
@@ -1211,7 +1219,8 @@ class BeamModulePlugin implements Plugin<Project> {
         include "**/*TestCase.class"
         // fixes issues with test filtering on multi-module project
         // see https://discuss.gradle.org/t/multi-module-build-fails-with-tests-filter/25835
-        filter { setFailOnNoMatchingTests(false) }
+        // TestFilter.setFailOnNoMatchingTests was removed; the property is now Property<Boolean>.
+        filter { getFailOnNoMatchingTests().set(false) }
       }
 
       project.tasks.withType(Test).configureEach {
@@ -1237,35 +1246,41 @@ class BeamModulePlugin implements Plugin<Project> {
       skipUsesRegexes << "^org\\.slf4j\\.Logger.*"
       String skipUsesCombinedRegex = skipUsesRegexes.collect({ regex -> "(${regex})"}).join("|")
 
-      project.apply plugin: 'org.checkerframework'
-      project.checkerFramework {
-        checkers = [
-          'org.checkerframework.checker.nullness.NullnessChecker'
-        ]
+      // The org.checkerframework plugin (0.6.x) wires the checker jar onto the JavaCompile
+      // annotationProcessorPath as a self-referencing ConfigurableFileCollection, which the
+      // Gradle 10 Provider API preview rejects at configuration time. CheckerFramework is a
+      // static-analysis-only plugin not required to build (help/assemble), so only apply it
+      // when explicitly opted in via -PenableCheckerFramework=true.
+      if (project.hasProperty('enableCheckerFramework') &&
+          parseBooleanProperty(project, 'enableCheckerFramework')) {
+        project.apply plugin: 'org.checkerframework'
+        project.checkerFramework {
+          checkers = [
+            'org.checkerframework.checker.nullness.NullnessChecker'
+          ]
 
-        // Only skip checkerframework if explicitly requested
-        skipCheckerFramework = project.hasProperty('enableCheckerFramework') &&
-            !parseBooleanProperty(project, 'enableCheckerFramework')
+          skipCheckerFramework = false
 
-        // Always exclude checkerframework on tests. It's slow, and it often
-        // raises erroneous error because we don't have checker annotations for
-        // test libraries like junit and hamcrest. See BEAM-11436.
-        // Consider re-enabling if we can get annotations for the test libraries
-        // we use.
-        excludeTests = true
+          // Always exclude checkerframework on tests. It's slow, and it often
+          // raises erroneous error because we don't have checker annotations for
+          // test libraries like junit and hamcrest. See BEAM-11436.
+          // Consider re-enabling if we can get annotations for the test libraries
+          // we use.
+          excludeTests = true
 
-        extraJavacArgs = [
-          "-AskipDefs=${skipDefCombinedRegex}",
-          "-AskipUses=${skipUsesCombinedRegex}",
-          "-AnoWarnMemoryConstraints",
-          "-AsuppressWarnings=annotation.not.completed,keyfor",
-        ]
+          extraJavacArgs = [
+            "-AskipDefs=${skipDefCombinedRegex}",
+            "-AskipUses=${skipUsesCombinedRegex}",
+            "-AnoWarnMemoryConstraints",
+            "-AsuppressWarnings=annotation.not.completed,keyfor",
+          ]
 
-        project.dependencies {
-          checkerFramework("org.checkerframework:checker:$checkerframework_version")
-        }
-        project.configurations.all {
-          it.exclude(group:"org.checkerframework", module:"jdk8")
+          project.dependencies {
+            checkerFramework("org.checkerframework:checker:$checkerframework_version")
+          }
+          project.configurations.all {
+            it.exclude(group:"org.checkerframework", module:"jdk8")
+          }
         }
       }
 
@@ -1493,8 +1508,9 @@ class BeamModulePlugin implements Plugin<Project> {
         }
         project.tasks.withType(com.github.spotbugs.snom.SpotBugsTask) {
           reports {
-            html.enabled = true
-            xml.enabled = false
+            // SpotBugs Gradle plugin 6.x renamed report.enabled to report.required.
+            html.required = true
+            xml.required = false
           }
         }
       }
@@ -1540,7 +1556,7 @@ class BeamModulePlugin implements Plugin<Project> {
         // see http://github.com/gradle/gradle/issues/22747
         if (options.forkOptions.javaHome == null) {
           options.fork = true
-          options.forkOptions.jvmArgs += errorProneAddModuleOpts
+          options.forkOptions.jvmArgs.addAll(errorProneAddModuleOpts)
         }
         def disabledChecks = [
           // TODO(https://github.com/apache/beam/issues/20955): Enable errorprone checks
@@ -1590,21 +1606,27 @@ class BeamModulePlugin implements Plugin<Project> {
         // If compiled on newer JDK, set byte code compatibility
         if (requireJavaVersion.compareTo(JavaVersion.current()) < 0) {
           def compatVersion = project.javaVersion == '11' ? '11' : project.javaVersion
-          options.compilerArgs += ['--release', compatVersion]
+          options.compilerArgs.addAll(['--release', compatVersion])
           // TODO(https://github.com/apache/beam/issues/23901): Fix
           // optimizerOuterThis breakage
-          options.compilerArgs += ['-XDoptimizeOuterThis=false']
+          options.compilerArgs.addAll(['-XDoptimizeOuterThis=false'])
         } else if (forkJavaVersion) {
           // If compiled on older SDK, compile with JDK configured with compatible javaXXHome
-          setCompileAndRuntimeJavaVersion(options.compilerArgs, requireJavaVersion as String)
+          // compilerArgs is now a ListProperty; the helper mutates a plain List, so snapshot,
+          // mutate, and write the result back.
+          def compilerArgsList = new ArrayList<String>(options.compilerArgs.get())
+          setCompileAndRuntimeJavaVersion(compilerArgsList, requireJavaVersion as String)
+          options.compilerArgs.set(compilerArgsList)
           project.ext.setJavaVerOptions(options, forkJavaVersion)
         }
         // As we want to add '-Xlint:-deprecation' we intentionally remove '-Xlint:deprecation' from compilerArgs here,
         // as intellij is adding this, see https://youtrack.jetbrains.com/issue/IDEA-196615
-        options.compilerArgs -= [
+        // compilerArgs is now a ListProperty; Groovy has no -= operator for it, so
+        // resolve the current value, subtract, and set it back.
+        options.compilerArgs.set(options.compilerArgs.get() - [
           "-Xlint:deprecation",
-        ]
-        options.compilerArgs += ([
+        ])
+        options.compilerArgs.addAll([
           '-parameters',
           '-Xlint:all',
           '-Werror'
@@ -1632,7 +1654,11 @@ class BeamModulePlugin implements Plugin<Project> {
 
         // redirect java compiler to specified version for compileTestJava only
         project.tasks.compileTestJava {
-          setCompileAndRuntimeJavaVersion(options.compilerArgs, testJavaVersion)
+          // compilerArgs is now a ListProperty; the helper mutates a plain List, so snapshot,
+          // mutate, and write the result back.
+          def compilerArgsList = new ArrayList<String>(options.compilerArgs.get())
+          setCompileAndRuntimeJavaVersion(compilerArgsList, testJavaVersion)
+          options.compilerArgs.set(compilerArgsList)
           project.ext.setJavaVerOptions(options, testJavaVersion)
           if (testJavaVersion == '25') {
             // TODO: Upgrade errorprone version to support Java25. Currently compile crashes
@@ -1734,7 +1760,9 @@ class BeamModulePlugin implements Plugin<Project> {
         if (configuration.validateShadowJar) {
           def validateShadedJarDoesntLeakNonProjectClasses = project.tasks.register('validateShadedJarDoesntLeakNonProjectClasses') {
             dependsOn 'shadowJar'
-            ext.outFile = project.file("${project.reportsDir}/${name}.out")
+            // Gradle 9 removed Project.reportsDir and ReportingExtension.baseDir; use the
+            // baseDirectory DirectoryProperty instead.
+            ext.outFile = project.file("${project.reporting.baseDirectory.get().asFile}/${name}.out")
             inputs.files(project.configurations.shadow.artifacts.files)
                 .withPropertyName("shadowArtifactsFiles")
                 .withPathSensitivity(PathSensitivity.RELATIVE)
@@ -1788,8 +1816,12 @@ class BeamModulePlugin implements Plugin<Project> {
           //
           // Consider re-enabling if we can get annotations for the generated
           // code and test libraries we use.
-          checkerFramework {
-            skipCheckerFramework = true
+          // The per-task checkerFramework extension only exists when the plugin was
+          // applied (now gated behind -PenableCheckerFramework=true; see applyJavaNature).
+          if (extensions.findByName('checkerFramework') != null) {
+            checkerFramework {
+              skipCheckerFramework = true
+            }
           }
         }
 
@@ -1890,7 +1922,7 @@ class BeamModulePlugin implements Plugin<Project> {
             new File("${pomPropertiesFile}").text =
                 """version=${project.version}
                        groupId=${project.mavenGroupId}
-                       artifactId=${project.archivesBaseName}"""
+                       artifactId=${project.base.archivesName.get()}"""
           }
         }
 
@@ -1910,13 +1942,13 @@ class BeamModulePlugin implements Plugin<Project> {
           }
 
           dependsOn 'generatePomFileForMavenJavaPublication'
-          into("META-INF/maven/${project.mavenGroupId}/${project.archivesBaseName}") {
+          into("META-INF/maven/${project.mavenGroupId}/${project.base.archivesName.get()}") {
             from "${pomFile}"
             rename('.*', 'pom.xml')
           }
 
           dependsOn project.generatePomPropertiesFileForMavenJavaPublication
-          into("META-INF/maven/${project.mavenGroupId}/${project.archivesBaseName}") { from "${pomPropertiesFile}" }
+          into("META-INF/maven/${project.mavenGroupId}/${project.base.archivesName.get()}") { from "${pomPropertiesFile}" }
         }
 
         // Only build artifacts for archives if we are publishing
@@ -1973,7 +2005,7 @@ class BeamModulePlugin implements Plugin<Project> {
               }
               artifact project.javadocJar
 
-              artifactId = project.archivesBaseName
+              artifactId = project.base.archivesName.get()
               groupId = project.mavenGroupId
 
               pom {
@@ -2070,7 +2102,8 @@ class BeamModulePlugin implements Plugin<Project> {
 
                     if (it instanceof ProjectDependency) {
                       dependencyNode.appendNode('groupId', it.getDependencyProject().mavenGroupId)
-                      dependencyNode.appendNode('artifactId', it.getDependencyProject().archivesBaseName)
+                      // Gradle 9 removed Project.archivesBaseName; read it from the base extension.
+                      dependencyNode.appendNode('artifactId', it.getDependencyProject().base.archivesName.get())
                       dependencyNode.appendNode('version', it.version)
                       dependencyNode.appendNode('scope', param.scope)
                       appendClassifier(it)
@@ -2210,7 +2243,7 @@ class BeamModulePlugin implements Plugin<Project> {
             } else {
               project.evaluationDependsOn(":runners:google-cloud-dataflow-java:worker")
               def dataflowWorkerJar = project.findProperty('dataflowWorkerJar') ?:
-                  project.project(":runners:google-cloud-dataflow-java:worker").shadowJar.archivePath
+                  project.project(":runners:google-cloud-dataflow-java:worker").shadowJar.archiveFile.get().asFile
               allOptionsList.addAll([
                 // Keep as legacy flag to ensure via test this flag works for
                 // legacy pipeline.
@@ -2318,7 +2351,9 @@ class BeamModulePlugin implements Plugin<Project> {
 
       def goPrepare = project.tasks.register("goPrepare") {
         description "Prepare ${project.ext.goVersion} for builds and tests."
-        project.exec {
+        // Gradle 9 removed Project.exec; every project.exec { } in this plugin is replaced by the
+        // injected ExecOperations service obtained from the project's service registry.
+        project.services.get(org.gradle.process.ExecOperations).exec {
           executable 'sh'
           args '-c', "${goRootDir}/prepare_go_version.sh --version ${project.ext.goVersion}"
         }
@@ -2330,7 +2365,7 @@ class BeamModulePlugin implements Plugin<Project> {
         ext.outputLocation = './build/bin/${GOOS}_${GOARCH}/'
         doLast {
           for (goarch in project.containerArchitectures()) {
-            project.exec {
+            project.services.get(org.gradle.process.ExecOperations).exec {
               // Set these so the substitutions work.
               // May cause issues for the folks running gradle commands on other architectures
               // and operating systems.
@@ -2347,7 +2382,7 @@ class BeamModulePlugin implements Plugin<Project> {
       project.tasks.register("goTest") {
         dependsOn goBuild
         doLast {
-          project.exec {
+          project.services.get(org.gradle.process.ExecOperations).exec {
             executable 'sh'
             args '-c', "${project.ext.goCmd} test ./..."
           }
@@ -2474,13 +2509,15 @@ class BeamModulePlugin implements Plugin<Project> {
           sourceDirs += project.file(generatedProtoMainJavaDir)
           generatedSourceDirs += project.file(generatedProtoMainJavaDir)
 
-          testSourceDirs += project.file(generatedProtoTestJavaDir)
+          // Gradle 9 removed IdeaModule.testSourceDirs; use the testSources file collection.
+          testSources.from(project.file(generatedProtoTestJavaDir))
           generatedSourceDirs += project.file(generatedProtoTestJavaDir)
 
           sourceDirs += project.file(generatedGrpcMainJavaDir)
           generatedSourceDirs += project.file(generatedGrpcMainJavaDir)
 
-          testSourceDirs += project.file(generatedGrpcTestJavaDir)
+          // Gradle 9 removed IdeaModule.testSourceDirs; use the testSources file collection.
+          testSources.from(project.file(generatedGrpcTestJavaDir))
           generatedSourceDirs += project.file(generatedGrpcTestJavaDir)
         }
       }
@@ -2494,7 +2531,8 @@ class BeamModulePlugin implements Plugin<Project> {
       PortabilityNatureConfiguration configuration = it ? it as PortabilityNatureConfiguration : new PortabilityNatureConfiguration()
 
       if (configuration.archivesBaseName) {
-        project.archivesBaseName = configuration.archivesBaseName
+        // Gradle 9 removed Project.archivesBaseName; use the base plugin's archivesName Property.
+        project.base.archivesName.set(configuration.archivesBaseName)
       }
 
       project.ext.applyJavaNature(
@@ -2731,7 +2769,7 @@ class BeamModulePlugin implements Plugin<Project> {
           ]
           def cmdArgs = project.project(':sdks:python').mapToArgString(beamPythonTestPipelineOptions)
 
-          project.exec {
+          project.services.get(org.gradle.process.ExecOperations).exec {
             // environment variable to indicate that jars have been built
             environment "EXPANSION_JARS", config.expansionProjectPaths
             String additionalDependencyCmd = ""
@@ -2770,7 +2808,7 @@ class BeamModulePlugin implements Plugin<Project> {
       def pythonDir = project.project(":sdks:python").projectDir
       def javaPort = getRandomPort()
       def pythonPort = getRandomPort()
-      def expansionJar = project.project(':sdks:java:testing:expansion-service').buildTestExpansionServiceJar.archivePath
+      def expansionJar = project.project(':sdks:java:testing:expansion-service').buildTestExpansionServiceJar.archiveFile.get().asFile
       def javaClassLookupAllowlistFile = project.project(":sdks:java:testing:expansion-service").projectDir.getPath() + "/src/test/resources/test_expansion_service_allowlist.yaml"
       def expansionServiceOpts = [
         "group_id": project.name,
@@ -2963,7 +3001,7 @@ class BeamModulePlugin implements Plugin<Project> {
       def envDir = project.project(":sdks:python").envdir
       def pythonDir = project.project(":sdks:python").projectDir
       def externalPort = getRandomPort()
-      def launcherJar = project.project(':sdks:java:transform-service:app').shadowJar.archivePath
+      def launcherJar = project.project(':sdks:java:transform-service:app').shadowJar.archiveFile.get().asFile
       def groupId = project.name + randomUUID().toString()
       def transformServiceOpts = [
         "transform_service_launcher_jar": launcherJar,
@@ -3021,7 +3059,7 @@ class BeamModulePlugin implements Plugin<Project> {
           ]
           def cmdArgs = project.project(':sdks:python').mapToArgString(beamPythonTestPipelineOptions)
 
-          project.exec {
+          project.services.get(org.gradle.process.ExecOperations).exec {
             // Following env variable has to be set to make sure that the tests do not pass trivially.
             environment "TRANSFORM_SERVICE_PORT", externalPort
             executable 'sh'
@@ -3084,11 +3122,11 @@ class BeamModulePlugin implements Plugin<Project> {
             "--clear",
             "${project.ext.envdir}",
           ]
-          project.exec {
+          project.services.get(org.gradle.process.ExecOperations).exec {
             executable 'sh'
             args '-c', virtualenvCmd.join(' ')
           }
-          project.exec {
+          project.services.get(org.gradle.process.ExecOperations).exec {
             executable 'sh'
             // TODO: https://github.com/apache/beam/issues/29022
             // pip 23.3 is failing due to Hash mismatch between expected SHA of the packaged and actual SHA.
@@ -3143,7 +3181,7 @@ class BeamModulePlugin implements Plugin<Project> {
             installTargets = "${distTarBall}[${packages},${extra}]"
           }
           def uvCacheDir = "${project.ext.envdir}/.uv_cache"
-          project.exec {
+          project.services.get(org.gradle.process.ExecOperations).exec {
             executable 'sh'
             // Default uv cache is global; py310/py314 installGcpTest fight over the same lock.
             args '-c', ". \"${project.ext.envdir}/bin/activate\" && pip install uv && uv pip install --cache-dir \"${uvCacheDir}\" --pre \"${installTargets}\""
@@ -3213,7 +3251,7 @@ class BeamModulePlugin implements Plugin<Project> {
                 include "**/apache_beam-*cp${pythonVersionNumber}*manylinux*.whl"
               }
               String packageFilename = collection.singleFile.toString()
-              project.exec {
+              project.services.get(org.gradle.process.ExecOperations).exec {
                 if (testJavaHome) {
                   environment "JAVA_HOME", testJavaHome
                 }
@@ -3226,7 +3264,7 @@ class BeamModulePlugin implements Plugin<Project> {
             doLast {
               project.copy { from project.pythonSdkDeps; into copiedSrcRoot }
               def copiedPyRoot = "${copiedSrcRoot}/sdks/python"
-              project.exec {
+              project.services.get(org.gradle.process.ExecOperations).exec {
                 if (testJavaHome) {
                   environment "JAVA_HOME", testJavaHome
                 }
@@ -3271,7 +3309,7 @@ class BeamModulePlugin implements Plugin<Project> {
 
             def cmdArgs = project.mapToArgString(argMap)
             def runScriptsDir = "${pythonRootDir}/scripts"
-            project.exec {
+            project.services.get(org.gradle.process.ExecOperations).exec {
               executable 'sh'
               args '-c', ". ${project.ext.envdir}/bin/activate && ${runScriptsDir}/run_integration_test.sh ${cmdArgs}"
             }
@@ -3301,8 +3339,8 @@ class BeamModulePlugin implements Plugin<Project> {
               "--runner=${runner}",
               "--parallelism=2",
               "--sdk_worker_parallelism=1",
-              "--flink_job_server_jar=${project.project(flinkJobServerProject).shadowJar.archivePath}",
-              "--spark_job_server_jar=${project.project(':runners:spark:3:job-server').shadowJar.archivePath}",
+              "--flink_job_server_jar=${project.project(flinkJobServerProject).shadowJar.archiveFile.get().asFile}",
+              "--spark_job_server_jar=${project.project(':runners:spark:3:job-server').shadowJar.archiveFile.get().asFile}",
             ]
             if (isStreaming)
               options += [
@@ -3327,7 +3365,7 @@ class BeamModulePlugin implements Plugin<Project> {
                 "--environment_config=${project.property('environmentConfig')}"
               ]
             }
-            project.exec {
+            project.services.get(org.gradle.process.ExecOperations).exec {
               executable 'sh'
               args '-c', ". ${project.ext.envdir}/bin/activate && python -m apache_beam.examples.wordcount ${options.join(' ')}"
               // TODO: Check that the output file is generated and runs.

@@ -19,7 +19,8 @@
 import groovy.json.JsonOutput
 
 plugins { id 'org.apache.beam.module'
-    id 'org.jetbrains.kotlin.jvm' version '1.6.10'
+    // Kotlin 1.6.10 references org.gradle.util.WrapUtil, removed in Gradle 9. Bump to a Gradle 9-compatible Kotlin.
+    id 'org.jetbrains.kotlin.jvm' version '2.1.0'
 }
 
 applyJavaNature(exportJavadoc: false,  automaticModuleName: 'org.apache.beam.examples.kotlin')

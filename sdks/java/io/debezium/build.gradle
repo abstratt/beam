@@ -88,7 +88,8 @@ configurations.all {
 }
 
 def configureTestJvmArgs(Task task) {
-    List<String> currentJvmArgs = task.jvmArgs ? new ArrayList<>(task.jvmArgs) : new ArrayList<>()
+    // task.jvmArgs is now a ListProperty; resolve it to a mutable list snapshot.
+    List<String> currentJvmArgs = task.jvmArgs.getOrNull() ? new ArrayList<>(task.jvmArgs.get()) : new ArrayList<>()
 
     // Add standard opens required for Jackson, Afterburner, and other reflective frameworks
     // when dealing with Java Modules or complex classloader scenarios.
@@ -103,8 +104,8 @@ def configureTestJvmArgs(Task task) {
         '--add-opens=java.base/java.time=ALL-UNNAMED', // For JSR310 types
     ])
 
-    task.jvmArgs = currentJvmArgs.unique() // Assign the new, filtered list back, removing duplicates
-    project.logger.lifecycle("Task ${task.name} final jvmArgs: ${task.jvmArgs.join(' ')}")
+    task.jvmArgs.set(currentJvmArgs.unique()) // Assign the new, filtered list back, removing duplicates
+    project.logger.lifecycle("Task ${task.name} final jvmArgs: ${task.jvmArgs.get().join(' ')}")
 }
 
 test {

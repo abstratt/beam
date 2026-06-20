@@ -1,4 +1,6 @@
 import java.util.TreeMap
+import org.gradle.process.ExecOperations
+import org.gradle.kotlin.dsl.support.serviceOf
 
 /*
  * Licensed to the Apache Software Foundation (ASF) under one
@@ -876,7 +878,8 @@ tasks.register("pushAllRunnersDockerImages") {
 
   doLast {
     if (project.hasProperty("prune-images")) {
-      exec {
+      // Gradle 9 removed Project.exec; use the injected ExecOperations service instead.
+      project.serviceOf<ExecOperations>().exec {
         executable("docker")
         args("system", "prune", "-a", "--force")
       }
@@ -900,7 +903,8 @@ tasks.register("pushAllSdkDockerImages") {
 
   doLast {
     if (project.hasProperty("prune-images")) {
-      exec {
+      // Gradle 9 removed Project.exec; use the injected ExecOperations service instead.
+      project.serviceOf<ExecOperations>().exec {
         executable("docker")
         args("system", "prune", "-a", "--force")
       }
@@ -921,7 +925,8 @@ tasks.register("pushAllXlangDockerImages") {
 
   doLast {
     if (project.hasProperty("prune-images")) {
-      exec {
+      // Gradle 9 removed Project.exec; use the injected ExecOperations service instead.
+      project.serviceOf<ExecOperations>().exec {
         executable("docker")
         args("system", "prune", "-a", "--force")
       }

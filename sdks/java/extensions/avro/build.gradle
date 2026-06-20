@@ -114,8 +114,12 @@ avroVersions.each { k, v ->
   }
 
   "compileAvro${k}Java" {
-    checkerFramework {
-      skipCheckerFramework = true
+    // The per-task checkerFramework extension only exists when the org.checkerframework
+    // plugin was applied (gated behind -PenableCheckerFramework=true in BeamModulePlugin).
+    if (extensions.findByName('checkerFramework') != null) {
+      checkerFramework {
+        skipCheckerFramework = true
+      }
     }
   }
 
@@ -144,7 +148,8 @@ avroVersions.each { k, v ->
     group = "build"
     description = "Generate Avro classes for Avro version $v"
     classpath = configurations."avroVersion${k}Generate"
-    main = "org.apache.avro.tool.Main"
+    // Gradle 9 removed JavaExec.main; use the mainClass property.
+    mainClass = "org.apache.avro.tool.Main"
     args = [
         "compile",
         "-bigDecimal", // Use BigDecimal for logical type decimal, similarly to what gradle-avro-plugin does

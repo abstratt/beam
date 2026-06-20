@@ -27,7 +27,8 @@ import org.apache.beam.gradle.BeamModulePlugin
 apply plugin: 'org.apache.beam.module'
 apply plugin: 'application'
 // we need to set mainClassName before applying shadow plugin
-mainClassName = "org.apache.beam.runners.flink.FlinkJobServerDriver"
+// Gradle 9 removed the project-level mainClassName property; set it on the application extension.
+application.mainClass = "org.apache.beam.runners.flink.FlinkJobServerDriver"
 
 // Resolve the Flink project name (and version) the job-server is based on
 def flinkRunnerProject = "${project.path.replace(":job-server", "")}"
@@ -36,7 +37,7 @@ boolean isFlink2 = project(flinkRunnerProject).ext.flink_major.startsWith('2')
 
 applyJavaNature(
   automaticModuleName: 'org.apache.beam.runners.flink.jobserver',
-  archivesBaseName: project.hasProperty('archives_base_name') ? archives_base_name : archivesBaseName,
+  archivesBaseName: project.hasProperty('archives_base_name') ? archives_base_name : project.base.archivesName.get(),
   validateShadowJar: false,
   exportJavadoc: false,
   shadowClosure: {
@@ -245,7 +246,7 @@ def artifactPort = BeamModulePlugin.getRandomPort()
 def setupTask = project.tasks.register("flinkJobServerSetup", Exec) {
   dependsOn shadowJar
   def pythonDir = project.project(":sdks:python").projectDir
-  def flinkJobServerJar = shadowJar.archivePath
+  def flinkJobServerJar = shadowJar.archiveFile.get().asFile
   def flinkDir = project.project(":runners:flink").projectDir
   def additionalArgs = ""
   if (project.hasProperty('flinkConfDir'))
@@ -300,11 +301,12 @@ shadowJar {
 // miniCluster jar starts an embedded Flink cluster intended for use in testing.
 tasks.register("miniCluster", Jar) {
   dependsOn shadowJar
-  archiveBaseName = "${project.archivesBaseName}-mini-cluster"
+  // Gradle 9 removed Project.archivesBaseName; read it from the base extension.
+  archiveBaseName = "${project.base.archivesName.get()}-mini-cluster"
   dependencies {
     runtimeOnly project(path: flinkRunnerProject, configuration: "miniCluster")
   }
-  from zipTree(shadowJar.archivePath).matching {
+  from zipTree(shadowJar.archiveFile.get().asFile).matching {
     // If these classes aren't excluded from the mini cluster jar, they will be loaded instead of
     // the corresponding classes in the submitted job jar, preventing pipeline resources from
     // loading successfully.

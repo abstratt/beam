@@ -16,22 +16,17 @@
  * limitations under the License.
  */
 
+// Gradle 9 removed Project.exec; use the ProviderFactory.exec API instead. Capture the
+// providers reference here so the ext closures can call it when invoked at configuration time.
+def providersRef = project.providers
 ext.getGitCommitHash = () -> {
-   def stdout = new ByteArrayOutputStream()
-   exec {
-      executable('git')
-      args('rev-parse', 'HEAD')
-      standardOutput = stdout
-   }
-   return stdout.toString().trim()
+   return providersRef.exec {
+      commandLine('git', 'rev-parse', 'HEAD')
+   }.standardOutput.asText.get().trim()
 } as Closure<String>
 
 ext.getGitCommitTimestamp = () -> {
-   def stdout = new ByteArrayOutputStream()
-   exec {
-      executable('git')
-      args('show', '-s', '--format=%ct', 'HEAD')
-      standardOutput = stdout
-   }
-   return stdout.toString().trim()
+   return providersRef.exec {
+      commandLine('git', 'show', '-s', '--format=%ct', 'HEAD')
+   }.standardOutput.asText.get().trim()
 } as Closure<String>

@@ -19,6 +19,8 @@
 import com.pswidersk.gradle.terraform.TerraformTask
 import java.io.ByteArrayOutputStream
 import java.util.regex.Pattern
+import org.gradle.process.ExecOperations
+import org.gradle.kotlin.dsl.support.serviceOf
 
 plugins {
     id("com.pswidersk.terraform-plugin") version "1.1.1"
@@ -90,7 +92,7 @@ tasks.register("getRouterHost") {
     group = "backend-deploy"
     doLast {
         val result = ByteArrayOutputStream()
-        exec {
+        project.serviceOf<ExecOperations>().exec {
             commandLine(
                 "kubectl",
                 "get",
@@ -114,7 +116,7 @@ tasks.register("indexcreate") {
     doLast {
 
         val indexpath = "../backend/internal/storage/index.yaml"
-        exec {
+        project.serviceOf<ExecOperations>().exec {
             executable("gcloud")
             args("datastore", "indexes", "create", indexpath)
         }
@@ -128,7 +130,7 @@ tasks.register("firebaseProjectCreate") {
     doLast {
         val result = ByteArrayOutputStream()
         val projectId = project.property("project_id") as String
-        exec {
+        project.serviceOf<ExecOperations>().exec {
             executable("firebase")
             args("projects:list")
             standardOutput = result
@@ -137,7 +139,7 @@ tasks.register("firebaseProjectCreate") {
         if (output.contains(projectId)) {
             println("Firebase is already added to project $projectId.")
         } else {
-            exec {
+            project.serviceOf<ExecOperations>().exec {
                 executable("firebase")
                 args("projects:addfirebase", projectId)
             }.assertNormalExitValue()
@@ -154,7 +156,7 @@ tasks.register("firebaseHostingCreate") {
         val projectId = project.property("project_id") as String
         val webapp_id = project.property("webapp_id") as String
         val listSitesResult = ByteArrayOutputStream()
-        exec {
+        project.serviceOf<ExecOperations>().exec {
             executable("firebase")
             args("hosting:sites:list", "--project", projectId)
             workingDir("../frontend")
@@ -167,7 +169,7 @@ tasks.register("firebaseHostingCreate") {
         if (regex.containsMatchIn(output)) {
             println("Firebase is already added to project $projectId.")
         } else {
-            exec {
+            project.serviceOf<ExecOperations>().exec {
                 executable("firebase")
                 args("hosting:sites:create", webapp_id)
                 workingDir("../frontend")
@@ -175,7 +177,7 @@ tasks.register("firebaseHostingCreate") {
             println("Firebase hosting site has been added to project $projectId.")
         }
 
-        exec {
+        project.serviceOf<ExecOperations>().exec {
             executable("firebase")
             args("target:apply", "hosting", webapp_id , webapp_id)
             workingDir("../frontend")
@@ -202,7 +204,7 @@ tasks.register("firebaseWebAppCreate") {
         val result = ByteArrayOutputStream()
         val projectId = project.property("project_id") as String
         val webappId = project.property("webapp_id") as String
-        exec {
+        project.serviceOf<ExecOperations>().exec {
             executable("firebase")
             args("apps:list", "--project", projectId)
             standardOutput = result
@@ -217,7 +219,7 @@ tasks.register("firebaseWebAppCreate") {
             project.extensions.extraProperties["firebaseAppId"] = firebaseAppId
         } else {
             val result2 = ByteArrayOutputStream()
-            exec {
+            project.serviceOf<ExecOperations>().exec {
                 executable("firebase")
                 args("apps:create", "WEB", webappId, "--project", projectId)
                 standardOutput = result2
@@ -238,7 +240,7 @@ tasks.register("getSdkConfigWebApp") {
     doLast {
         val firebaseAppId = project.extensions.extraProperties["firebaseAppId"] as String
         val result = ByteArrayOutputStream()
-        exec {
+        project.serviceOf<ExecOperations>().exec {
             executable("firebase")
             args("apps:sdkconfig", "WEB", firebaseAppId)
             standardOutput = result
@@ -277,7 +279,7 @@ tasks.register("prepareFirebaseOptionsDart") {
 tasks.register("flutterPubGetPG") {
     dependsOn("prepareFirebaseOptionsDart")
     doLast {
-        exec {
+        project.serviceOf<ExecOperations>().exec {
             executable("flutter")
             args("pub", "get")
             workingDir("../../../playground/frontend/playground_components")
@@ -289,7 +291,7 @@ tasks.register("flutterPubRunPG") {
     dependsOn("flutterPubGetPG")
 
     doLast {
-        exec {
+        project.serviceOf<ExecOperations>().exec {
             executable("flutter")
             args("pub", "run", "build_runner", "build", "--delete-conflicting-outputs")
             workingDir("../../../playground/frontend/playground_components")
@@ -302,7 +304,7 @@ tasks.register("flutterPubGetTob") {
     dependsOn("getSdkConfigWebApp")
 
     doLast {
-        exec {
+        project.serviceOf<ExecOperations>().exec {
             executable("flutter")
             args("pub", "get")
             workingDir("../frontend")
@@ -314,7 +316,7 @@ tasks.register("flutterPubRunTob") {
     dependsOn("flutterPubGetTob")
 
     doLast {
-        exec {
+        project.serviceOf<ExecOperations>().exec {
             executable("flutter")
             args("pub", "run", "build_runner", "build", "--delete-conflicting-outputs")
             workingDir("../frontend")
@@ -326,7 +328,7 @@ tasks.register("flutterBuildWeb") {
     dependsOn("flutterPubRunTob")
 
     doLast {
-        exec {
+        project.serviceOf<ExecOperations>().exec {
             executable("flutter")
             args("build", "web", "-v", "--release")
             workingDir("../frontend")
@@ -340,7 +342,7 @@ tasks.register("firebaseDeploy") {
     doLast {
         val projectId = project.property("project_id") as String
         val webapp_id = project.property("webapp_id") as String
-        exec {
+        project.serviceOf<ExecOperations>().exec {
             commandLine("firebase", "deploy", "--only",  "hosting:$webapp_id", "--project", projectId)
             workingDir("../frontend")
         }
@@ -400,7 +402,7 @@ tasks.register("uploadLearningMaterials") {
 
     doLast {
         val projectId = project.property("project_id") as String
-        exec {
+        project.serviceOf<ExecOperations>().exec {
             commandLine("go", "run", "cmd/ci_cd/ci_cd.go")
             environment("DATASTORE_PROJECT_ID", projectId)
             environment("GOOGLE_PROJECT_ID", projectId)

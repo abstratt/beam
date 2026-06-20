@@ -34,7 +34,7 @@ applyJavaNature(
   enableStrictDependencies: true,
   requireJavaVersion: (isSparkAtLeast("4.0.0") ? org.gradle.api.JavaVersion.VERSION_17 : null),
   automaticModuleName: 'org.apache.beam.runners.spark',
-  archivesBaseName: (project.hasProperty('archives_base_name') ? archives_base_name : archivesBaseName),
+  archivesBaseName: (project.hasProperty('archives_base_name') ? archives_base_name : project.base.archivesName.get()),
   exportJavadoc: (project.hasProperty('exportJavadoc') ? exportJavadoc : true),
   classesTriggerCheckerBugs: [
     'Aggregators': 'https://github.com/typetools/checker-framework/issues/6388#issuecomment-1885532351',
