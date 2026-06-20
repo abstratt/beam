@@ -1605,9 +1605,10 @@ class BeamModulePlugin implements Plugin<Project> {
         }
         // As we want to add '-Xlint:-deprecation' we intentionally remove '-Xlint:deprecation' from compilerArgs here,
         // as intellij is adding this, see https://youtrack.jetbrains.com/issue/IDEA-196615
-        options.compilerArgs -= [
+        // compilerArgs is now a ListProperty<String>; -= has no Groovy operator, so resolve and replace.
+        options.compilerArgs.set(options.compilerArgs.get() - [
           "-Xlint:deprecation",
-        ]
+        ])
         options.compilerArgs += ([
           '-parameters',
           '-Xlint:all',
