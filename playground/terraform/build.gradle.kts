@@ -18,6 +18,8 @@
 
 import com.pswidersk.gradle.terraform.TerraformTask
 import java.io.ByteArrayOutputStream
+import org.gradle.process.ExecOperations
+import org.gradle.kotlin.dsl.support.serviceOf
 
 description = "Apache Beam :: Playground :: Deploy"
 val licenseText = "################################################################################\n" +
@@ -203,7 +205,7 @@ tasks.register("indexcreate") {
     group = "deploy"
     val indexpath = "../index.yaml"
     doLast {
-        exec {
+        serviceOf<ExecOperations>().exec {
             executable("gcloud")
             args("app", "deploy", indexpath)
         }
@@ -390,7 +392,7 @@ task("applyMigrations") {
         val projectId = project.rootProject.extra["playground_gke_project"]
         val modulePath = project(":playground").projectDir.absolutePath
         val sdkConfig = "$modulePath/sdks.yaml"
-        exec {
+        serviceOf<ExecOperations>().exec {
             workingDir("$modulePath/backend")
             executable("go")
             args("run", "cmd/migration_tool/migration_tool.go",
@@ -406,7 +408,7 @@ tasks.register("helmRelease") {
     val modulePath = project(":playground").projectDir.absolutePath
     val helmdir = File("$modulePath/infrastructure/helm-playground/")
     doLast{
-    exec {
+    serviceOf<ExecOperations>().exec {
         executable("helm")
     args("upgrade", "--install", "playground", "$helmdir")
     }

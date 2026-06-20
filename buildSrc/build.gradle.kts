@@ -64,9 +64,9 @@ dependencies {
     exclude(group="org.codehaus.plexus", module="plexus-xml") // plexus-xml 4.x requires Java17
   }
   runtimeOnly("org.codehaus.plexus:plexus-xml:3.0.2")
-  implementation("com.github.spotbugs.snom:spotbugs-gradle-plugin:5.0.14")
+  implementation("com.github.spotbugs.snom:spotbugs-gradle-plugin:6.0.26") // 6.x is Gradle 9 compatible (5.x referenced removed ClosureBackedAction)
 
-  runtimeOnly("com.google.protobuf:protobuf-gradle-plugin:0.8.13")                                         // Enable proto code generation
+  runtimeOnly("com.google.protobuf:protobuf-gradle-plugin:0.9.4")                                          // Enable proto code generation (0.9.x drops removed Project.convention for Gradle 9)
   runtimeOnly("com.github.davidmc24.gradle.plugin:gradle-avro-plugin:1.9.1")                               // Enable Avro code generation. Version 1.1.0 is the last supporting avro 1.10.2
   runtimeOnly("com.diffplug.spotless:spotless-plugin-gradle:5.6.1")                                        // Enable a code formatting plugin
   runtimeOnly("gradle.plugin.com.dorongold.plugins:task-tree:1.5")                                         // Adds a 'taskTree' task to print task dependency tree

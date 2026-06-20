@@ -510,7 +510,8 @@ class BeamModulePlugin implements Plugin<Project> {
     // Default to dash-separated directories for artifact base name,
     // which will also be the default artifactId for maven publications
     project.apply plugin: 'base'
-    project.archivesBaseName = defaultArchivesBaseName(project)
+    // Gradle 9 removed Project.archivesBaseName; use the base extension's archivesName property.
+    project.base.archivesName.set(defaultArchivesBaseName(project))
 
     // Register all Beam repositories and configuration tweaks
     Repositories.register(project)
@@ -1114,7 +1115,8 @@ class BeamModulePlugin implements Plugin<Project> {
       }
 
       if (configuration.archivesBaseName) {
-        project.archivesBaseName = configuration.archivesBaseName
+        // Gradle 9 removed Project.archivesBaseName; use the base extension's archivesName property.
+        project.base.archivesName.set(configuration.archivesBaseName)
       }
 
       project.apply plugin: "java"
@@ -1179,8 +1181,9 @@ class BeamModulePlugin implements Plugin<Project> {
         }
       }
 
-      project.sourceCompatibility = project.javaVersion
-      project.targetCompatibility = project.javaVersion
+      // Gradle 9 removed Project.sourceCompatibility/targetCompatibility; set them via the java extension.
+      project.java.sourceCompatibility = project.javaVersion
+      project.java.targetCompatibility = project.javaVersion
 
       def defaultLintSuppressions = [
         'options',
@@ -1492,9 +1495,10 @@ class BeamModulePlugin implements Plugin<Project> {
           jvmArgs = ['-Xmx12g']
         }
         project.tasks.withType(com.github.spotbugs.snom.SpotBugsTask) {
+          // SpotBugs plugin 6.x exposes report toggles as lazy 'required' properties.
           reports {
-            html.enabled = true
-            xml.enabled = false
+            html.required.set(true)
+            xml.required.set(false)
           }
         }
       }
@@ -1734,7 +1738,8 @@ class BeamModulePlugin implements Plugin<Project> {
         if (configuration.validateShadowJar) {
           def validateShadedJarDoesntLeakNonProjectClasses = project.tasks.register('validateShadedJarDoesntLeakNonProjectClasses') {
             dependsOn 'shadowJar'
-            ext.outFile = project.file("${project.reportsDir}/${name}.out")
+            // Gradle 9 removed Project.reportsDir; use the reporting extension's base directory.
+            ext.outFile = project.file("${project.reporting.baseDirectory.get().asFile}/${name}.out")
             inputs.files(project.configurations.shadow.artifacts.files)
                 .withPropertyName("shadowArtifactsFiles")
                 .withPathSensitivity(PathSensitivity.RELATIVE)
@@ -1890,7 +1895,7 @@ class BeamModulePlugin implements Plugin<Project> {
             new File("${pomPropertiesFile}").text =
                 """version=${project.version}
                        groupId=${project.mavenGroupId}
-                       artifactId=${project.archivesBaseName}"""
+                       artifactId=${project.base.archivesName.get()}"""
           }
         }
 
@@ -2210,7 +2215,7 @@ class BeamModulePlugin implements Plugin<Project> {
             } else {
               project.evaluationDependsOn(":runners:google-cloud-dataflow-java:worker")
               def dataflowWorkerJar = project.findProperty('dataflowWorkerJar') ?:
-                  project.project(":runners:google-cloud-dataflow-java:worker").shadowJar.archivePath
+                  project.project(":runners:google-cloud-dataflow-java:worker").shadowJar.archiveFile.get().asFile
               allOptionsList.addAll([
                 // Keep as legacy flag to ensure via test this flag works for
                 // legacy pipeline.
@@ -2474,13 +2479,15 @@ class BeamModulePlugin implements Plugin<Project> {
           sourceDirs += project.file(generatedProtoMainJavaDir)
           generatedSourceDirs += project.file(generatedProtoMainJavaDir)
 
-          testSourceDirs += project.file(generatedProtoTestJavaDir)
+          // Gradle 9 removed IdeaModule.testSourceDirs; use the testSources file collection.
+          testSources.from(project.file(generatedProtoTestJavaDir))
           generatedSourceDirs += project.file(generatedProtoTestJavaDir)
 
           sourceDirs += project.file(generatedGrpcMainJavaDir)
           generatedSourceDirs += project.file(generatedGrpcMainJavaDir)
 
-          testSourceDirs += project.file(generatedGrpcTestJavaDir)
+          // Gradle 9 removed IdeaModule.testSourceDirs; use the testSources file collection.
+          testSources.from(project.file(generatedGrpcTestJavaDir))
           generatedSourceDirs += project.file(generatedGrpcTestJavaDir)
         }
       }
@@ -2494,7 +2501,8 @@ class BeamModulePlugin implements Plugin<Project> {
       PortabilityNatureConfiguration configuration = it ? it as PortabilityNatureConfiguration : new PortabilityNatureConfiguration()
 
       if (configuration.archivesBaseName) {
-        project.archivesBaseName = configuration.archivesBaseName
+        // Gradle 9 removed Project.archivesBaseName; use the base extension's archivesName property.
+        project.base.archivesName.set(configuration.archivesBaseName)
       }
 
       project.ext.applyJavaNature(
@@ -2770,7 +2778,7 @@ class BeamModulePlugin implements Plugin<Project> {
       def pythonDir = project.project(":sdks:python").projectDir
       def javaPort = getRandomPort()
       def pythonPort = getRandomPort()
-      def expansionJar = project.project(':sdks:java:testing:expansion-service').buildTestExpansionServiceJar.archivePath
+      def expansionJar = project.project(':sdks:java:testing:expansion-service').buildTestExpansionServiceJar.archiveFile.get().asFile
       def javaClassLookupAllowlistFile = project.project(":sdks:java:testing:expansion-service").projectDir.getPath() + "/src/test/resources/test_expansion_service_allowlist.yaml"
       def expansionServiceOpts = [
         "group_id": project.name,
@@ -2963,7 +2971,7 @@ class BeamModulePlugin implements Plugin<Project> {
       def envDir = project.project(":sdks:python").envdir
       def pythonDir = project.project(":sdks:python").projectDir
       def externalPort = getRandomPort()
-      def launcherJar = project.project(':sdks:java:transform-service:app').shadowJar.archivePath
+      def launcherJar = project.project(':sdks:java:transform-service:app').shadowJar.archiveFile.get().asFile
       def groupId = project.name + randomUUID().toString()
       def transformServiceOpts = [
         "transform_service_launcher_jar": launcherJar,
@@ -3301,8 +3309,8 @@ class BeamModulePlugin implements Plugin<Project> {
               "--runner=${runner}",
               "--parallelism=2",
               "--sdk_worker_parallelism=1",
-              "--flink_job_server_jar=${project.project(flinkJobServerProject).shadowJar.archivePath}",
-              "--spark_job_server_jar=${project.project(':runners:spark:3:job-server').shadowJar.archivePath}",
+              "--flink_job_server_jar=${project.project(flinkJobServerProject).shadowJar.archiveFile.get().asFile}",
+              "--spark_job_server_jar=${project.project(':runners:spark:3:job-server').shadowJar.archiveFile.get().asFile}",
             ]
             if (isStreaming)
               options += [

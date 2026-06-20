@@ -205,7 +205,9 @@ include(":sdks:java:extensions:schemaio-expansion-service")
 include(":sdks:java:extensions:sketching")
 include(":sdks:java:extensions:sorter")
 include(":sdks:java:extensions:sql")
-include(":sdks:java:extensions:sql:payloads")
+// Gradle 9 rejects including a project whose directory does not exist. The
+// `sql:payloads` directory is absent from the checkout and nothing depends on
+// this project, so the orphaned include is dropped.
 include(":sdks:java:extensions:sql:perf-tests")
 include(":sdks:java:extensions:sql:jdbc")
 include(":sdks:java:extensions:sql:hcatalog")
@@ -363,7 +365,9 @@ include("beam-test-gha")
 project(":beam-test-gha").projectDir = file(".github")
 include("beam-validate-runner")
 project(":beam-validate-runner").projectDir = file(".test-infra/validate-runner")
-include("com.google.api.gax.batching")
+// Gradle 9 rejects including a project whose directory does not exist. This
+// include maps to a non-existent root directory `com.google.api.gax.batching`
+// and nothing depends on the project, so the orphaned include is dropped.
 include("sdks:java:io:kafka:kafka-390")
 findProject(":sdks:java:io:kafka:kafka-390")?.name = "kafka-390"
 include("sdks:java:io:kafka:kafka-312")

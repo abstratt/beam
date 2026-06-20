@@ -19,7 +19,8 @@
 import groovy.json.JsonOutput
 
 plugins { id 'org.apache.beam.module'
-    id 'org.jetbrains.kotlin.jvm' version '1.6.10'
+    // Kotlin 1.6.10 plugin references org.gradle.util.WrapUtil, removed in Gradle 9; 2.x is compatible.
+    id 'org.jetbrains.kotlin.jvm' version '2.1.0'
 }
 
 applyJavaNature(exportJavadoc: false,  automaticModuleName: 'org.apache.beam.examples.kotlin')
@@ -46,7 +47,7 @@ configurations.sparkRunnerPreCommit {
   exclude group: "org.slf4j", module: "slf4j-jdk14"
 }
 
-def kotlin_version = "1.6.10"
+def kotlin_version = "2.1.0"
 
 dependencies {
   implementation enforcedPlatform(library.java.google_cloud_platform_libraries_bom)

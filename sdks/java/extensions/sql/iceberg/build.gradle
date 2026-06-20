@@ -74,7 +74,7 @@ task integrationTest(type: Test) {
     .sourceSets
     .test
     .runtimeClasspath
-  testClassesDirs = files(project(":sdks:java:extensions:sql:iceberg").sourceSets.test.output.classesDirs)
+  testClassesDirs = files(rootProject.project(":sdks:java:extensions:sql:iceberg").sourceSets.test.output.classesDirs)
   useJUnit { }
 }
 

@@ -106,8 +106,8 @@ task endToEndTest(type: Test) {
   systemProperty "beamTestPipelineOptions", JsonOutput.toJson(pipelineOptions)
 
   include '**/*IT.class'
-  classpath = project(":sdks:java:extensions:sql:jdbc").sourceSets.test.runtimeClasspath
-  testClassesDirs = files(project(":sdks:java:extensions:sql:jdbc").sourceSets.test.output.classesDirs)
+  classpath = rootProject.project(":sdks:java:extensions:sql:jdbc").sourceSets.test.runtimeClasspath
+  testClassesDirs = files(rootProject.project(":sdks:java:extensions:sql:jdbc").sourceSets.test.output.classesDirs)
   useJUnit { }
 }
 
@@ -145,6 +145,7 @@ processResources {
  * `-Pbeam.sql.shell.bundled="sdks:java:extensions:sql:hcatalog"`
  */
 run {
-  mainClassName = "org.apache.beam.sdk.extensions.sql.jdbc.BeamSqlLine"
+  // Gradle 9 removed JavaExec.mainClassName; use the mainClass property.
+  mainClass = "org.apache.beam.sdk.extensions.sql.jdbc.BeamSqlLine"
   standardInput System.in
 }

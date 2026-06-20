@@ -23,7 +23,8 @@ applyJavaNature(
   validateShadowJar: false,
   shadowClosure: {},
 )
-mainClassName = "org.apache.beam.sdk.expansion.service.ExpansionService"
+// Gradle 9 removed the top-level mainClassName property; set it on the application extension.
+application.mainClass = "org.apache.beam.sdk.expansion.service.ExpansionService"
 
 
 description = "Apache Beam :: SDKs :: Java :: Expansion Service :: App"
